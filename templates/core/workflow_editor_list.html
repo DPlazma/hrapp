@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Workflows — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'core:settings_hub' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to Settings
+    </a>
+</div>
+
+<h4 class="mb-1"><i class="bi bi-diagram-3 me-2"></i>Workflows</h4>
+<p class="text-muted mb-4">
+    Each workflow is a chain: <strong>when something happens</strong> → <strong>who does what next</strong>.
+    Assignees (primary and backup) live on each step — this replaces the old “Who does what” page.
+</p>
+
+<div class="list-group hero-card mb-4">
+    {% for wf in workflows %}
+    <a href="{% url 'core:workflow_editor_edit' wf.key %}" class="list-group-item list-group-item-action">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+                <strong>{{ wf.name }}</strong>
+                <span class="text-muted"> — v{{ wf.version }}</span>
+                <div class="small text-muted mt-1">{{ wf.description|default:"No description" }}</div>
+                <div class="small mt-2">
+                    <span class="badge text-bg-info-subtle text-dark border me-1">
+                        {{ wf.trigger_label }}
+                    </span>
+                    {% for step in wf.steps %}
+                        <span class="text-muted">→</span>
+                        <span class="badge text-bg-light border">{{ step.label }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <i class="bi bi-chevron-right text-muted"></i>
+        </div>
+    </a>
+    {% empty %}
+    <div class="list-group-item text-muted">No workflows yet — they will be created on next migrate.</div>
+    {% endfor %}
+</div>
+{% endblock %}

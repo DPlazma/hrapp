@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Head approvals — HR Portal{% endblock %}
+
+{% block content %}
+<h4 class="mb-4">Waiting for your approval</h4>
+<div class="list-group hero-card mb-4">
+    {% for req in requests %}
+    <a href="{% url 'workflows:head_review' req.pk %}" class="list-group-item list-group-item-action">
+        {{ req.requester.get_full_name|default:req.requester.username }} — {{ req.period_display }}
+        {% if req.attachments.exists %}<span class="badge text-bg-light border ms-1">{{ req.attachments.count }} file{{ req.attachments.count|pluralize }}</span>{% endif %}
+    </a>
+    {% empty %}
+    <div class="list-group-item text-muted">Nothing waiting.</div>
+    {% endfor %}
+</div>
+
+{% if awaiting %}
+<h5 class="mb-3">Waiting for staff evidence</h5>
+<div class="list-group hero-card">
+    {% for req in awaiting %}
+    <a href="{% url 'workflows:request_detail' req.pk %}" class="list-group-item list-group-item-action">
+        {{ req.requester.get_full_name|default:req.requester.username }} — {{ req.period_display }}
+        <span class="badge text-bg-warning text-dark">Awaiting evidence</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

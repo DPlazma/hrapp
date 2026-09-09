@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Return to work — HR Portal{% endblock %}
+
+{% block content %}
+<h4 class="mb-4">Return to work reviews</h4>
+<div class="list-group hero-card">
+    {% for record in records %}
+    <a href="{% url 'workflows:rtw_review' record.pk %}" class="list-group-item list-group-item-action">
+        {{ record.absence_snapshot.staff_name }} — ended {{ record.absence_snapshot.end_datetime|date:"d M Y"|default:"(open)" }}
+        <span class="badge bg-secondary">{{ record.get_status_display }}</span>
+    </a>
+    {% empty %}
+    <div class="list-group-item text-muted">Nothing waiting.</div>
+    {% endfor %}
+</div>
+{% endblock %}

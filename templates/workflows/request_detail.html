@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Request detail — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'core:dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Home</a></div>
+<h4 class="mb-4">Time off request</h4>
+
+{% if req.status == "awaiting_evidence" %}
+<div class="alert alert-warning">
+    <strong>Evidence needed</strong>
+    {% if req.evidence_request_message %}<p class="mb-0 mt-2">{{ req.evidence_request_message }}</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card hero-card mb-3">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Staff</dt><dd class="col-sm-9">{{ req.requester.get_full_name|default:req.requester.username }}</dd>
+            <dt class="col-sm-3">When</dt><dd class="col-sm-9">{{ req.period_display }}</dd>
+            <dt class="col-sm-3">Type</dt><dd class="col-sm-9">{{ req.absence_type }}</dd>
+            <dt class="col-sm-3">Status</dt><dd class="col-sm-9">{{ req.get_status_display }}</dd>
+            {% if req.reason %}<dt class="col-sm-3">Reason</dt><dd class="col-sm-9">{{ req.reason }}</dd>{% endif %}
+            {% if req.bm_comments %}<dt class="col-sm-3">BM comments</dt><dd class="col-sm-9">{{ req.bm_comments }}</dd>{% endif %}
+            {% if req.head_comments %}<dt class="col-sm-3">Head comments</dt><dd class="col-sm-9">{{ req.head_comments }}</dd>{% endif %}
+            {% if req.arbor_sync_error %}<dt class="col-sm-3">Arbor error</dt><dd class="col-sm-9 text-danger">{{ req.arbor_sync_error }}</dd>{% endif %}
+        </dl>
+    </div>
+</div>
+
+<div class="card hero-card mb-3">
+    <div class="card-header bg-white fw-semibold">Attachments / evidence</div>
+    <ul class="list-group list-group-flush">
+        {% for att in req.attachments.all %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+                <a href="{% url 'workflows:attachment_download' att.pk %}">{{ att.original_name|default:att.file.name }}</a>
+                {% if att.note %}<div class="small text-muted">{{ att.note }}</div>{% endif %}
+                <div class="small text-muted">{{ att.uploaded_at|date:"d M Y H:i" }}</div>
+            </div>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">No attachments yet.</li>
+        {% endfor %}
+    </ul>
+</div>
+
+{% if can_add_evidence %}
+<div class="card hero-card mb-3">
+    <div class="card-body">
+        <h5 class="mb-3">Upload evidence</h5>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload_evidence">
+            <div class="mb-3">
+                <label class="form-label">Files</label>
+                <input type="file" class="form-control" name="evidence" multiple required
+                       accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Note (optional)</label>
+                <input type="text" class="form-control" name="evidence_note" placeholder="e.g. Appointment letter">
+            </div>
+            <button type="submit" class="btn btn-primary">Submit evidence and continue</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% if can_cancel %}
+<div class="mb-3">
+    <form method="post" onsubmit="return confirm('Cancel this time-off request? Reviewers will no longer see it.');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="cancel">
+        <button type="submit" class="btn btn-outline-danger">Cancel request</button>
+    </form>
+</div>
+{% endif %}
+
+{% if can_retry_arbor %}
+<div class="mb-3">
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="retry_arbor">
+        <button type="submit" class="btn btn-warning">Retry write to Arbor</button>
+    </form>
+</div>
+{% endif %}
+
+{% if can_review_bm %}
+<a href="{% url 'workflows:bm_review' req.pk %}" class="btn btn-outline-primary">{{ bm_step_label }}</a>
+{% endif %}
+{% if can_review_head %}
+<a href="{% url 'workflows:head_review' req.pk %}" class="btn btn-outline-primary">{{ head_step_label }}</a>
+{% endif %}
+{% endblock %}

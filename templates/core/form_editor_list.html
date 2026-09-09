@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Forms — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'core:settings_hub' %}"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
+<h4 class="mb-4">Form definitions</h4>
+<p class="text-muted">Custom questions for planned absence requests and return-to-work forms. Use the visual editor to add, reorder, and preview fields.</p>
+<div class="list-group hero-card">
+    {% for form in forms %}
+    {% if form.is_active %}
+    <a href="{% url 'core:form_editor_edit' form.workflow_type %}" class="list-group-item list-group-item-action">
+        <strong>{{ form.get_workflow_type_display }}</strong>
+        <span class="text-muted"> — version {{ form.version }}</span>
+    </a>
+    {% endif %}
+    {% empty %}
+    <div class="list-group-item">No forms yet.</div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load allauth socialaccount %}
+{% block title %}Sign in — HR Portal{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-11 col-sm-8 col-md-5">
+        <div class="card hero-card">
+            <div class="card-body p-4">
+                <h4 class="text-center mb-4">Staff sign in</h4>
+
+                {% get_providers as socialaccount_providers %}
+                {% if socialaccount_providers %}
+                {% for provider in socialaccount_providers %}
+                {% if provider.id == "microsoft" %}
+                <a href="{% provider_login_url provider.id process='login' %}"
+                   class="btn btn-primary w-100 mb-2">
+                    <i class="bi bi-microsoft me-2"></i>Sign in with Microsoft
+                </a>
+                {% elif provider.id == "google" %}
+                <a href="{% provider_login_url provider.id process='login' %}"
+                   class="btn btn-outline-secondary w-100 mb-2">
+                    <i class="bi bi-google me-2"></i>Sign in with Google
+                </a>
+                {% endif %}
+                {% endfor %}
+
+                <div class="text-center text-muted small my-3 position-relative">
+                    <hr>
+                    <span class="px-2 bg-white position-absolute top-50 start-50 translate-middle">
+                        or sign in with username
+                    </span>
+                </div>
+                {% endif %}
+
+                <form method="post" action="{% url 'account_login' %}">
+                    {% csrf_token %}
+                    {% if redirect_field_value %}
+                    <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
+                    {% endif %}
+                    <div class="mb-3">
+                        <label for="id_login" class="form-label">Username</label>
+                        <input type="text" name="login" id="id_login" class="form-control" required autofocus>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_password" class="form-label">Password</label>
+                        <input type="password" name="password" id="id_password" class="form-control" required>
+                    </div>
+                    {% if form.errors %}
+                    <div class="alert alert-danger py-2">Invalid username or password.</div>
+                    {% endif %}
+                    <button type="submit" class="btn btn-outline-primary w-100">Sign in</button>
+                </form>
+                <p class="text-muted small text-center mt-3 mb-0">
+                    Use username sign-in for admin setup. Staff will normally use Microsoft once SSO is configured.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

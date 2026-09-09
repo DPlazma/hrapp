@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Edit form — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'core:form_editor_list' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to forms
+    </a>
+</div>
+
+<h4 class="mb-1">Edit: {{ form_def.get_workflow_type_display }}</h4>
+<p class="text-muted mb-4">
+    Build questions visually. Saving creates <strong>version {{ form_def.version|add:1 }}</strong>
+    (current active version is {{ form_def.version }}).
+</p>
+
+<form method="post" id="form-builder-form">
+    {% csrf_token %}
+    <input type="hidden" name="schema_json" id="fb-schema-json" value="">
+
+    <div id="form-builder">
+        {{ form_def.schema|json_script:"fb-initial-schema" }}
+        {{ field_types|json_script:"fb-field-types" }}
+
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card hero-card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <label class="form-label mb-0 me-1 fw-semibold">Add field</label>
+                            <select class="form-select form-select-sm" id="fb-add-type" style="max-width: 14rem;">
+                                {% for type_key, meta in field_types.items %}
+                                <option value="{{ type_key }}">{{ meta.label }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="button" class="btn btn-sm btn-primary" id="fb-add-btn">
+                                <i class="bi bi-plus-lg me-1"></i>Add
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="fb-fields"></div>
+
+                <details class="mt-3">
+                    <summary class="text-muted small" style="cursor: pointer;">Advanced: edit raw JSON</summary>
+                    <textarea class="form-control font-monospace mt-2" id="fb-advanced-json" rows="10"></textarea>
+                    <p class="form-text">Only use this if you know what you're doing. Invalid JSON will be rejected on save.</p>
+                </details>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card hero-card sticky-top" style="top: 1rem;">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="bi bi-eye me-1"></i>Preview</h6>
+                    </div>
+                    <div class="card-body">
+                        <p class="small text-muted">Staff view</p>
+                        <div id="fb-preview-staff" class="border rounded p-3 bg-light mb-4"></div>
+                        <p class="small text-muted">Reviewer view</p>
+                        <div id="fb-preview-reviewer" class="border rounded p-3 bg-light"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i>Save new version
+        </button>
+        <a href="{% url 'core:form_editor_list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/form-builder.js' %}"></script>
+{% endblock %}

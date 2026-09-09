@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Review request — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'workflows:bm_review_list' %}"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
+<h4 class="mb-4">{{ review.step_label }}: {{ req.requester.get_full_name|default:req.requester.username }}</h4>
+
+<div class="card hero-card mb-3">
+    <div class="card-body">
+        <p class="mb-1"><strong>{{ req.period_display }}</strong> — {{ req.absence_type }}</p>
+        {% if req.reason %}<p class="mb-0">{{ req.reason }}</p>{% endif %}
+    </div>
+</div>
+
+<div class="card hero-card mb-3">
+    <div class="card-header bg-white fw-semibold">Evidence</div>
+    <ul class="list-group list-group-flush">
+        {% for att in req.attachments.all %}
+        <li class="list-group-item">
+            <a href="{% url 'workflows:attachment_download' att.pk %}">{{ att.original_name|default:att.file.name }}</a>
+            {% if att.note %}<span class="text-muted small"> — {{ att.note }}</span>{% endif %}
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">No attachments yet.</li>
+        {% endfor %}
+    </ul>
+</div>
+
+{% if review.action_buttons or review.show_payment_type or review.show_cover_required or review.show_comments %}
+<form method="post" class="card hero-card mb-3">
+    <div class="card-body">
+        {% csrf_token %}
+        {% if review.show_payment_type %}
+        <div class="mb-3">
+            <label class="form-label">Paid or unpaid?</label>
+            <select class="form-select" name="payment_type">
+                <option value="">Not set</option>
+                <option value="paid" {% if req.payment_type == "paid" %}selected{% endif %}>Paid</option>
+                <option value="unpaid" {% if req.payment_type == "unpaid" %}selected{% endif %}>Unpaid</option>
+            </select>
+        </div>
+        {% endif %}
+        {% if review.show_cover_required %}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="cover_required" id="cover"
+                   {% if req.cover_required %}checked{% endif %}>
+            <label class="form-check-label" for="cover">Cover required</label>
+        </div>
+        {% endif %}
+        {% if review.show_comments %}
+        <div class="mb-3">
+            <label class="form-label">Comments for Head Teacher</label>
+            <textarea class="form-control" name="bm_comments" rows="3">{{ req.bm_comments }}</textarea>
+        </div>
+        {% endif %}
+        {% if review.action_buttons %}
+        <div class="d-flex flex-wrap gap-2">
+            {% for btn in review.action_buttons %}
+            <button type="submit" name="action" value="{{ btn.key }}" class="btn {{ btn.btn_class }}"
+                {% if btn.confirm %}onclick="return confirm('{{ btn.confirm_message|default:'Are you sure?'|escapejs }}');"{% endif %}>
+                {{ btn.label }}
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</form>
+{% endif %}
+
+{% if review.show_request_evidence %}
+<form method="post" class="card hero-card border-warning">
+    <div class="card-body">
+        {% csrf_token %}
+        <h6 class="fw-semibold">Need evidence from staff?</h6>
+        <p class="text-muted small">
+            This pauses the request. Staff upload files on the same request, then it returns to your queue.
+        </p>
+        <div class="mb-3">
+            <label class="form-label">What do you need?</label>
+            <textarea class="form-control" name="evidence_request_message" rows="2"
+                      placeholder="e.g. Please attach the hospital appointment letter"></textarea>
+        </div>
+        <button type="submit" name="action" value="request_evidence" class="btn btn-outline-warning">
+            Request evidence
+        </button>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}My tasks — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'core:dashboard' %}"><i class="bi bi-arrow-left me-1"></i>Home</a></div>
+<h4 class="mb-4">My tasks</h4>
+
+<div class="list-group hero-card">
+    {% for task in tasks %}
+    <a href="{% url task.url_name task.pk %}" class="list-group-item list-group-item-action">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+                <div class="small text-muted mb-1">{{ task.step_label }}</div>
+                <strong>{{ task.who }}</strong>
+                <div>{{ task.summary }}</div>
+            </div>
+            <div class="text-end">
+                <span class="badge {{ task.badge_class }}">{{ task.badge }}</span>
+                {% if task.attachment_count %}
+                <div class="small text-muted mt-1">{{ task.attachment_count }} file{{ task.attachment_count|pluralize }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </a>
+    {% empty %}
+    <div class="list-group-item text-muted">Nothing waiting for you right now.</div>
+    {% endfor %}
+</div>
+{% endblock %}

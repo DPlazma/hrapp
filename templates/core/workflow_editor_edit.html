@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Edit workflow — HR Portal{% endblock %}
+
+{% block content %}
+<style>
+.wb-flow { display: flex; flex-direction: column; align-items: stretch; }
+.wb-node {
+    border: 1px solid #dee2e6;
+    border-radius: .75rem;
+    padding: .85rem 1rem;
+    background: #fff;
+}
+.wb-trigger { background: #f0f7ff; border-color: #cfe2ff; }
+.wb-arrow { text-align: center; color: #adb5bd; padding: .25rem 0; font-size: 1.1rem; }
+.wb-step-card { border: none; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+</style>
+
+<div class="mb-3">
+    <a href="{% url 'core:workflow_editor_list' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to workflows
+    </a>
+</div>
+
+<h4 class="mb-1">Edit: {{ workflow.name }}</h4>
+<p class="text-muted mb-4">
+    Saving creates <strong>version {{ workflow.version|add:1 }}</strong>
+    (current active version is {{ workflow.version }}).
+</p>
+
+<form method="post" id="workflow-builder-form">
+    {% csrf_token %}
+    <input type="hidden" name="steps_json" id="wb-steps-json" value="">
+
+    <div id="workflow-builder">
+        {{ initial|json_script:"wb-initial" }}
+        {{ step_types|json_script:"wb-step-types" }}
+        {{ triggers|json_script:"wb-triggers" }}
+        {{ actions_json|json_script:"wb-actions" }}
+        {{ captures_json|json_script:"wb-captures" }}
+        {{ email_to_modes_json|json_script:"wb-email-to-modes" }}
+        {{ email_importance_json|json_script:"wb-email-importance" }}
+        {{ staff_json|json_script:"wb-staff" }}
+        {{ forms_json|json_script:"wb-forms" }}
+
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card hero-card mb-3">
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Workflow name</label>
+                            <input type="text" class="form-control" name="name" value="{{ workflow.name }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Description</label>
+                            <input type="text" class="form-control" name="description" value="{{ workflow.description }}"
+                                   placeholder="Short summary for admins">
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Starts when</label>
+                                <select class="form-select" name="trigger" id="wb-trigger">
+                                    {% for key, meta in triggers.items %}
+                                    <option value="{{ key }}" {% if workflow.trigger == key %}selected{% endif %}>
+                                        {{ meta.label }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="form-text" id="wb-trigger-help"></div>
+                            </div>
+                            <div class="col-md-6 wb-form-wrap">
+                                <label class="form-label fw-semibold">Linked form</label>
+                                <select class="form-select" name="form_key" id="wb-form-key">
+                                    <option value="">— None —</option>
+                                    {% for f in forms %}
+                                    <option value="{{ f.key }}" {% if workflow.form_key == f.key %}selected{% endif %}>
+                                        {{ f.label }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card hero-card mb-3">
+                    <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+                        <label class="form-label mb-0 me-1 fw-semibold">Add step</label>
+                        <select class="form-select form-select-sm" id="wb-add-type" style="max-width: 14rem;">
+                            {% for key, meta in step_types.items %}
+                            <option value="{{ key }}">{{ meta.label }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="button" class="btn btn-sm btn-primary" id="wb-add-btn">
+                            <i class="bi bi-plus-lg me-1"></i>Add
+                        </button>
+                    </div>
+                </div>
+
+                <div id="wb-steps"></div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card hero-card sticky-top" style="top: 1rem;">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="bi bi-diagram-3 me-1"></i>Flow preview</h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="wb-preview"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i>Save new version
+        </button>
+        <a href="{% url 'core:workflow_editor_list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/workflow-builder.js' %}"></script>
+{% endblock %}

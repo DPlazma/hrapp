@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}RTW review — HR Portal{% endblock %}
+
+{% block content %}
+<h4 class="mb-4">{{ review.step_label }}: {{ record.absence_snapshot.staff_name }}</h4>
+<div class="card hero-card mb-3">
+    <div class="card-body">
+        <p>Absence: {{ record.absence_snapshot.start_datetime|date:"d M Y" }}
+           {% if record.absence_snapshot.end_datetime %}– {{ record.absence_snapshot.end_datetime|date:"d M Y" }}{% endif %}</p>
+        <p class="text-muted mb-0">{{ record.absence_snapshot.category }}</p>
+        {% if record.form_submission %}
+        <hr>
+        <h6>Staff answers</h6>
+        <dl>
+            {% for key, value in record.form_submission.answers.items %}
+            <dt>{{ key }}</dt><dd>{{ value }}</dd>
+            {% endfor %}
+        </dl>
+        {% endif %}
+    </div>
+</div>
+{% if review.action_buttons or review.show_comments %}
+<form method="post" class="card hero-card">
+    <div class="card-body">
+        {% csrf_token %}
+        {% if review.show_comments %}
+        <div class="mb-3">
+            <label class="form-label">Reviewer notes</label>
+            <textarea class="form-control" name="reviewer_notes" rows="3">{{ record.reviewer_notes }}</textarea>
+        </div>
+        {% endif %}
+        {% if "escalate" in review.action_set %}
+        <div class="mb-3">
+            <label class="form-label">Reason for referring to Business Manager (if escalating)</label>
+            <textarea class="form-control" name="escalation_reason" rows="2">{{ record.escalation_reason }}</textarea>
+        </div>
+        {% endif %}
+        {% if review.action_buttons %}
+        <div class="d-flex flex-wrap gap-2">
+            {% for btn in review.action_buttons %}
+            <button type="submit" name="action" value="{{ btn.key }}" class="btn {{ btn.btn_class }}"
+                {% if btn.confirm %}onclick="return confirm('{{ btn.confirm_message|default:'Are you sure?'|escapejs }}');"{% endif %}>
+                {{ btn.label }}
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</form>
+{% endif %}
+{% endblock %}

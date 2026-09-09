@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Home — HR Portal{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Hello, {{ user.first_name|default:user.username }}</h2>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <a href="{% url 'workflows:request_time_off' %}" class="btn btn-primary w-100 action-btn hero-card">
+            <i class="bi bi-calendar-plus d-block fs-3 mb-2"></i>
+            Request time off
+        </a>
+    </div>
+    <div class="col-md-4">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-telephone me-2"></i>Feeling unwell?</h5>
+                <p class="card-text mb-0">
+                    Please call the office{% if office_phone %} on <strong>{{ office_phone }}</strong>{% endif %}.
+                    Do not submit sickness here — we will pick it up from Arbor.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <a href="{% url 'workflows:my_tasks' %}" class="btn btn-outline-secondary w-100 action-btn hero-card">
+            <i class="bi bi-inbox d-block fs-3 mb-2"></i>
+            My tasks{% if task_count %} <span class="badge text-bg-primary">{{ task_count }}</span>{% endif %}
+        </a>
+    </div>
+</div>
+
+{% if awaiting_evidence %}
+<div class="card hero-card mb-4 border-warning">
+    <div class="card-header bg-white fw-semibold text-warning-emphasis">
+        Evidence needed on your requests
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for req in awaiting_evidence %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>{{ req.period_display }} ({{ req.absence_type }})</span>
+            <a href="{% url 'workflows:request_detail' req.pk %}" class="btn btn-sm btn-warning">Add evidence</a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if my_requests %}
+<div class="card hero-card mb-4">
+    <div class="card-header bg-white fw-semibold">My recent requests</div>
+    <ul class="list-group list-group-flush">
+        {% for req in my_requests %}
+        <li class="list-group-item d-flex justify-content-between">
+            <span>{{ req.period_display }} ({{ req.absence_type }})</span>
+            <a href="{% url 'workflows:request_detail' req.pk %}">{{ req.get_status_display }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if pending_tasks %}
+<div class="card hero-card">
+    <div class="card-header bg-white fw-semibold">Needs your attention</div>
+    <ul class="list-group list-group-flush">
+        {% for task in pending_tasks %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+                <div class="small text-muted">{{ task.step_label }}</div>
+                <strong>{{ task.who }}</strong> — {{ task.summary }}
+            </div>
+            <a href="{% url task.url_name task.pk %}" class="btn btn-sm btn-outline-primary">Open</a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endblock %}

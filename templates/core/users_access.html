@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; access — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'core:settings_hub' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to Settings
+    </a>
+</div>
+
+<div class="d-flex align-items-baseline justify-content-between mb-1">
+    <h4 class="mb-0"><i class="bi bi-people me-2"></i>Users &amp; access</h4>
+    <span class="text-muted small">{{ active_count }} active / {{ total_count }} total · {{ linked_count }} linked</span>
+</div>
+<p class="text-muted">
+    Troubleshoot Microsoft ↔ Arbor linking, portal admin access, and account status.
+    Workflow assignees are set on each step under <a href="{% url 'core:workflow_editor_list' %}">Workflows</a>.
+</p>
+
+<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+    <input type="text" id="user-filter" class="form-control form-control-sm" style="max-width: 24em;"
+           placeholder="Filter by name, username, or email…">
+    <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" id="show-inactive">
+        <label class="form-check-label small" for="show-inactive">Show inactive</label>
+    </div>
+    <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" id="show-unlinked">
+        <label class="form-check-label small" for="show-unlinked">Only show link issues</label>
+    </div>
+</div>
+
+<form method="post">
+    {% csrf_token %}
+    <div class="card hero-card">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0" id="users-table">
+                <thead class="table-light">
+                    <tr>
+                        <th>User</th>
+                        <th>Link status</th>
+                        <th style="width: 7em;">Arbor ID</th>
+                        <th>Entra employeeId</th>
+                        <th>Workflow roles</th>
+                        <th class="text-center" style="width: 6em;">Admin</th>
+                        <th class="text-center" style="width: 6em;">Active</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rows %}
+                    <tr class="user-row {% if not r.user.is_active %}user-inactive d-none{% endif %}"
+                        data-search="{{ r.user.first_name|lower }} {{ r.user.last_name|lower }} {{ r.user.username|lower }} {{ r.user.email|lower }}"
+                        data-linked="{% if r.link_status == 'linked' %}1{% else %}0{% endif %}">
+                        <td>
+                            {% if r.user.is_superuser %}
+                                <span class="badge text-bg-warning me-1" title="Django superuser"><i class="bi bi-shield-lock"></i></span>
+                            {% endif %}
+                            {% if r.user.id == user.id %}
+                                <span class="badge text-bg-info me-1">YOU</span>
+                            {% endif %}
+                            <div class="fw-semibold">{{ r.user.get_full_name|default:r.user.username }}</div>
+                            <small class="text-muted">{{ r.user.username }}{% if r.user.email %} · {{ r.user.email }}{% endif %}</small>
+                            {% if r.has_microsoft_sso %}
+                                <div><small class="text-success"><i class="bi bi-microsoft me-1"></i>SSO linked</small></div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.link_status == "linked" %}
+                                <span class="badge text-bg-success">Linked</span>
+                            {% elif r.link_status == "mismatch" %}
+                                <span class="badge text-bg-danger">Mismatch</span>
+                            {% elif r.link_status == "entra_only" or r.link_status == "no_entra_id" %}
+                                <span class="badge text-bg-warning text-dark">Check Entra</span>
+                            {% elif r.link_status == "arbor_only" %}
+                                <span class="badge text-bg-warning text-dark">Awaiting SSO</span>
+                            {% else %}
+                                <span class="badge text-bg-secondary">Local</span>
+                            {% endif %}
+                            <div class="small text-muted mt-1">{{ r.link_label }}</div>
+                        </td>
+                        <td>
+                            <input type="number" min="0" name="arbor_{{ r.user.pk }}"
+                                   value="{{ r.arbor_staff_id|default_if_none:'' }}"
+                                   class="form-control form-control-sm" placeholder="—">
+                        </td>
+                        <td>
+                            {% if r.employee_id %}
+                                <code>{{ r.employee_id }}</code>
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.workflow_roles %}
+                                {% for label in r.workflow_roles %}
+                                    <span class="badge text-bg-light border me-1">{{ label }}</span>
+                                {% endfor %}
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <div class="form-check form-switch d-inline-block">
+                                <input type="checkbox" class="form-check-input" name="portal_admin_{{ r.user.pk }}"
+                                       {% if r.user.is_staff %}checked{% endif %}
+                                       {% if r.user.is_superuser %}disabled title="Superuser always has admin access"{% endif %}>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <div class="form-check form-switch d-inline-block">
+                                <input type="checkbox" class="form-check-input" name="active_{{ r.user.pk }}"
+                                       {% if r.user.is_active %}checked{% endif %}
+                                       {% if r.user.id == user.id %}disabled title="You cannot deactivate yourself"{% endif %}>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-muted text-center py-4">No users yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-3">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i>Save changes
+        </button>
+        <a href="{% url 'core:settings_hub' %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+<div class="alert alert-light border mt-4 small">
+    <strong>Link troubleshooting</strong>
+    <ul class="mb-0">
+        <li><strong>Linked</strong> — Entra <code>employeeId</code> (e.g. <code>Stf_520</code>) matches the portal Arbor ID (<code>520</code>) and Microsoft SSO is connected.</li>
+        <li><strong>Check Entra</strong> — SSO works but <code>employeeId</code> is missing or not parsed; check Azure API permissions include <code>User.Read</code>.</li>
+        <li><strong>Awaiting SSO</strong> — Arbor import created <code>stf_xxx</code>; staff need to sign in with Microsoft to connect accounts.</li>
+        <li><strong>Portal admin</strong> — grants access to Settings (Arbor, SSO, this page). Separate from workflow step assignees on <a href="{% url 'core:workflow_editor_list' %}">Workflows</a>.</li>
+    </ul>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const filter = document.getElementById("user-filter");
+    const showInactive = document.getElementById("show-inactive");
+    const showUnlinked = document.getElementById("show-unlinked");
+    const rows = document.querySelectorAll("#users-table tbody tr.user-row");
+
+    function applyFilters() {
+        const term = (filter.value || "").trim().toLowerCase();
+        const incInactive = showInactive.checked;
+        const onlyUnlinked = showUnlinked.checked;
+        rows.forEach(r => {
+            const inactive = r.classList.contains("user-inactive");
+            const matches = !term || (r.dataset.search || "").includes(term);
+            const linked = r.dataset.linked === "1";
+            const visible = matches && (incInactive || !inactive) && (!onlyUnlinked || !linked);
+            r.classList.toggle("d-none", !visible);
+        });
+    }
+    filter.addEventListener("input", applyFilters);
+    showInactive.addEventListener("change", applyFilters);
+    showUnlinked.addEventListener("change", applyFilters);
+})();
+</script>
+{% endblock %}

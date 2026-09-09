@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Approve request — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'workflows:head_review_list' %}"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
+<h4 class="mb-4">{{ review.step_label }}</h4>
+<div class="card hero-card mb-3 border-primary">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Who</dt><dd class="col-sm-8">{{ req.requester.get_full_name|default:req.requester.username }}</dd>
+            <dt class="col-sm-4">When</dt><dd class="col-sm-8">{{ req.period_display }}</dd>
+            <dt class="col-sm-4">Why</dt><dd class="col-sm-8">{{ req.absence_type }}{% if req.reason %} — {{ req.reason }}{% endif %}</dd>
+            <dt class="col-sm-4">Cover required</dt><dd class="col-sm-8">{% if req.cover_required %}Yes{% elif req.cover_required == False %}No{% else %}—{% endif %}</dd>
+            <dt class="col-sm-4">Paid / unpaid</dt><dd class="col-sm-8">{{ req.get_payment_type_display|default:"Not set" }}</dd>
+            <dt class="col-sm-4">BM comments</dt><dd class="col-sm-8">{{ req.bm_comments|default:"—" }}</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card hero-card mb-3">
+    <div class="card-header bg-white fw-semibold">Evidence</div>
+    <ul class="list-group list-group-flush">
+        {% for att in req.attachments.all %}
+        <li class="list-group-item">
+            <a href="{% url 'workflows:attachment_download' att.pk %}">{{ att.original_name|default:att.file.name }}</a>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">No attachments.</li>
+        {% endfor %}
+    </ul>
+</div>
+
+{% if review.action_buttons or review.show_comments %}
+<form method="post" class="card hero-card mb-3">
+    <div class="card-body">
+        {% csrf_token %}
+        {% if review.show_comments %}
+        <div class="mb-3">
+            <label class="form-label">Your comments (optional)</label>
+            <textarea class="form-control" name="head_comments" rows="2">{{ req.head_comments }}</textarea>
+        </div>
+        {% endif %}
+        {% if review.action_buttons %}
+        <div class="d-flex flex-wrap gap-2">
+            {% for btn in review.action_buttons %}
+            <button type="submit" name="action" value="{{ btn.key }}" class="btn {{ btn.btn_class }}"
+                {% if btn.confirm %}onclick="return confirm('{{ btn.confirm_message|default:'Are you sure?'|escapejs }}');"{% endif %}>
+                {{ btn.label }}
+            </button>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</form>
+{% endif %}
+
+{% if review.show_request_evidence %}
+<form method="post" class="card hero-card border-warning">
+    <div class="card-body">
+        {% csrf_token %}
+        <h6 class="fw-semibold">Need evidence from staff?</h6>
+        <div class="mb-3">
+            <label class="form-label">What do you need?</label>
+            <textarea class="form-control" name="evidence_request_message" rows="2"></textarea>
+        </div>
+        <button type="submit" name="action" value="request_evidence" class="btn btn-outline-warning">
+            Request evidence
+        </button>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

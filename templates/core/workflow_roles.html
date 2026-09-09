@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Who does what — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'core:settings_hub' %}"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
+<h4 class="mb-4"><i class="bi bi-person-badge me-2"></i>Who does what</h4>
+<div class="card hero-card">
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            {% for role in roles %}
+            <div class="border rounded p-3 mb-3">
+                <h6 class="fw-semibold">{{ role.get_role_key_display }}</h6>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label small">Primary</label>
+                        <select class="form-select" name="assigned_{{ role.role_key }}">
+                            <option value="">— Not assigned —</option>
+                            {% for sp in staff_users %}
+                            <option value="{{ sp.user_id }}" {% if role.assigned_user_id == sp.user_id %}selected{% endif %}>
+                                {{ sp.user.get_full_name|default:sp.user.username }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small">Backup</label>
+                        <select class="form-select" name="backup_{{ role.role_key }}">
+                            <option value="">— None —</option>
+                            {% for sp in staff_users %}
+                            <option value="{{ sp.user_id }}" {% if role.backup_user_id == sp.user_id %}selected{% endif %}>
+                                {{ sp.user.get_full_name|default:sp.user.username }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary">Save roles</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
