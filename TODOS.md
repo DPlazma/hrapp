@@ -2,7 +2,7 @@
 
 Living list of work to come back to. Update as items are done or priorities change.
 
-Last updated: 3 Sep 2026
+Last updated: 9 Sep 2026
 
 ---
 
@@ -15,10 +15,16 @@ Last updated: 3 Sep 2026
   Until then, evidence remains in the HR Portal only.
 
 - [x] **Email notifications**  
-  SMTP from Settings → Email; transactional emails on submit, forward, evidence, decline, approve, RTW escalate. Workflow **notify** steps between steps also run. Test button on email settings page.
+  SMTP from Settings → Email; transactional emails on submit, forward, evidence, decline, approve, RTW create/submit/close/escalate. Workflow **notify** steps between steps also run. Test button on email settings page.
 
 - [x] **Smarter “next step” labels on review actions**  
   Forward / Escalate / Approve buttons use the **next workflow step’s label** from the builder.
+
+- [x] **RTW end-to-end**  
+  Poll (ended sickness only) → staff form → PA/HR review → optional BM close; emails; dashboard banner; My tasks split; `arbor-poller` every 15m in prod compose.
+
+- [x] **HR staff profiles + RTW print**  
+  Staff search/profile (RTW + planned absences); escalation badge retained after close; Print/PDF view for RTW records.
 
 ---
 
@@ -26,7 +32,7 @@ Last updated: 3 Sep 2026
 
 - [x] Review **actions** and **capture** fields driven by workflow builder (BM / Head / RTW).  
 - [x] Unified **My tasks** inbox (all steps the user can act on).  
-- [ ] Drive more of the runtime from the builder (step order, notify steps, RTW BM follow-up step, status transitions not hard-coded to BM→Head).  
+- [ ] Drive more of the runtime from the builder (step order, notify steps, status transitions not hard-coded to BM→Head).  
 - [ ] Optional: add **request evidence** defaults / docs in the builder so admins know it controls the evidence panel.
 
 ---
@@ -43,10 +49,8 @@ Last updated: 3 Sep 2026
 
 ## Product polish
 
-- [ ] Notify staff (in-app banner exists for evidence; email now sent on evidence request / decision).  
 - [ ] Dashboard / My requests: clearer badges for cancelled, declined, sync failed, synced (+ Arbor ID link if useful).  
-- [ ] Ensure cancelled / declined requests stay out of reviewer queues (mostly done; re-check edge cases).  
-- [ ] RTW path: staff form → PA/HR review → BM meeting step fully exercised end-to-end.
+- [ ] Ensure cancelled / declined requests stay out of reviewer queues (mostly done; re-check edge cases).
 
 ---
 
@@ -63,4 +67,5 @@ Last updated: 3 Sep 2026
 - BM decline; cancel own request before Arbor write.  
 - Workflow builder actions/capture honouring on review screens.  
 - My tasks unified inbox.  
-- Arbor write-back working for approved absences.
+- Arbor write-back working for approved absences.  
+- RTW staff form + PA/HR + BM follow-up + Arbor poller.

@@ -62,6 +62,36 @@ class EmailSettings(SingletonModel):
         return f"Email Settings (enabled={self.enabled})"
 
 
+class NotificationSettings(SingletonModel):
+    """
+    Per-notification enable/disable and recipients.
+
+    rules shape: {
+      "probation_suggestion": {
+        "enabled": false,
+        "groups": ["hr_admins"],
+        "user_ids": [1, 2]
+      },
+      ...
+    }
+    """
+
+    rules = models.JSONField(default=dict, blank=True)
+    # Only suggest probation for contract starts on/after this date (defaults on first save)
+    probation_suggest_from = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Ignore Arbor contract starts before this date when suggesting probation.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Notification settings"
+
+    def __str__(self):
+        return "Notification settings"
+
+
 class PortalSettings(SingletonModel):
     office_phone = models.CharField(
         max_length=50,
@@ -135,11 +165,13 @@ class WorkflowRoleConfig(models.Model):
 
     @classmethod
     def get_user_for_role(cls, role_key):
+        from workflows.absence_status import pick_covering_user
+
         try:
             cfg = cls.objects.get(role_key=role_key)
         except cls.DoesNotExist:
             return None
-        return cfg.assigned_user or cfg.backup_user
+        return pick_covering_user(cfg.assigned_user, cfg.backup_user)
 
 
 class ArborSyncLog(models.Model):

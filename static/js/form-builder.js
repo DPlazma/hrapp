@@ -16,13 +16,24 @@
 
     const fieldTypes = readJsonScript("fb-field-types", {});
     const initialSchema = readJsonScript("fb-initial-schema", []);
+    const isQuizMode = Boolean(window.FB_IS_QUIZ);
+    let filledByChoices = readJsonScript("fb-filled-by-choices", [
+        { id: "staff", label: "Staff member (initial form)" },
+    ]);
+    if (!Array.isArray(filledByChoices) || !filledByChoices.length) {
+        filledByChoices = [{ id: "staff", label: "Staff member (initial form)" }];
+    }
 
     const fieldsList = document.getElementById("fb-fields");
-    const previewStaff = document.getElementById("fb-preview-staff");
-    const previewReviewer = document.getElementById("fb-preview-reviewer");
+    const previewRoot = document.getElementById("fb-previews");
     const schemaInput = document.getElementById("fb-schema-json");
     const addFieldSelect = document.getElementById("fb-add-type");
     const advancedJson = document.getElementById("fb-advanced-json");
+
+    if (!fieldsList || !schemaInput || !addFieldSelect) {
+        console.error("Form builder: missing required DOM nodes.");
+        return;
+    }
 
     let fields = normalizeSchema(initialSchema);
     let dragIndex = null;
@@ -46,11 +57,29 @@
         return candidate;
     }
 
+    function fieldFilledByList(field) {
+        const fb = field && field.filled_by;
+        if (Array.isArray(fb)) {
+            return fb.map((v) => String(v).trim()).filter(Boolean);
+        }
+        if (fb) return [String(fb).trim()];
+        return ["staff"];
+    }
+
+    function serializeFilledBy(field) {
+        const list = fieldFilledByList(field);
+        return list.length === 1 ? list[0] : list;
+    }
+
+    function fieldMatchesFilledBy(field, filledBy) {
+        return fieldFilledByList(field).includes(filledBy);
+    }
+
     function defaultField(type) {
         const meta = fieldTypes[type] || {};
         const field = { type, label: meta.label || "New field" };
         if (meta.has_filled_by) {
-            field.filled_by = "staff";
+            field.filled_by = (filledByChoices[0] && filledByChoices[0].id) || "staff";
         }
         if (meta.has_required) {
             field.required = false;
@@ -70,6 +99,10 @@
             if (copy.options && !Array.isArray(copy.options)) {
                 copy.options = [];
             }
+            if (copy.filled_by !== undefined) {
+                const list = fieldFilledByList(copy);
+                copy.filled_by = list.length === 1 ? list[0] : list;
+            }
             return copy;
         });
     }
@@ -78,12 +111,22 @@
         return fields.map((field) => {
             const out = { type: field.type, label: field.label };
             if (field.id) out.id = field.id;
-            if (field.filled_by) out.filled_by = field.filled_by;
+            if (fieldTypes[field.type]?.has_filled_by) {
+                out.filled_by = serializeFilledBy(field);
+            }
             if (fieldTypes[field.type]?.has_required) {
                 out.required = !!field.required;
             }
             if (fieldTypes[field.type]?.has_options) {
                 out.options = (field.options || []).filter((o) => o.trim());
+            }
+            if (isQuizMode && fieldTypes[field.type]?.has_filled_by) {
+                out.filled_by = "staff";
+            }
+            if (isQuizMode && (field.type === "yes_no" || field.type === "single_choice")) {
+                if (field.correct_answer != null && field.correct_answer !== "") {
+                    out.correct_answer = field.correct_answer;
+                }
             }
             return out;
         });
@@ -101,7 +144,7 @@
             const meta = fieldTypes[f.type];
             if (!meta) return false;
             if (!meta.has_filled_by) return true;
-            return f.filled_by === filledBy;
+            return fieldMatchesFilledBy(f, filledBy);
         });
 
         if (!visible.length) {
@@ -248,20 +291,32 @@
                                 <label class="form-label small mb-1">${field.type === "help_text" ? "Help text" : field.type === "section_heading" ? "Heading" : "Question label"}</label>
                                 <input type="text" class="form-control form-control-sm fb-label" value="${escapeAttr(field.label || "")}">
                             </div>
-                            ${meta.has_filled_by ? `
+                            ${meta.has_filled_by && !isQuizMode ? `
                             <div class="row g-2 mb-2">
-                                <div class="col-md-6">
+                                <div class="col-md-7">
                                     <label class="form-label small mb-1">Filled in by</label>
-                                    <select class="form-select form-select-sm fb-filled-by">
-                                        <option value="staff" ${field.filled_by === "staff" ? "selected" : ""}>Staff member</option>
-                                        <option value="reviewer" ${field.filled_by === "reviewer" ? "selected" : ""}>Reviewer (PA / HR)</option>
+                                    <select class="form-select form-select-sm fb-filled-by" multiple size="${Math.min(Math.max(filledByChoices.length, 2), 5)}">
+                                        ${filledByChoices.map((choice) => `
+                                        <option value="${escapeAttr(choice.id)}" ${fieldFilledByList(field).includes(choice.id) ? "selected" : ""}>${escapeText(choice.label)}</option>
+                                        `).join("")}
+                                        ${fieldFilledByList(field).filter((id) => !filledByChoices.some((c) => c.id === id)).map((id) => `
+                                        <option value="${escapeAttr(id)}" selected>${escapeText(id)} (current)</option>
+                                        `).join("")}
                                     </select>
+                                    <div class="form-text">Select one or more — field appears on any of those steps (either/or).</div>
                                 </div>
-                                <div class="col-md-6 d-flex align-items-end">
+                                <div class="col-md-5 d-flex align-items-end">
                                     <div class="form-check mb-2">
                                         <input type="checkbox" class="form-check-input fb-required" ${field.required ? "checked" : ""}>
                                         <label class="form-check-label small">Required</label>
                                     </div>
+                                </div>
+                            </div>` : ""}
+                            ${meta.has_filled_by && isQuizMode ? `
+                            <div class="mb-2">
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input fb-required" ${field.required ? "checked" : ""}>
+                                    <label class="form-check-label small">Required</label>
                                 </div>
                             </div>` : ""}
                             ${field.id !== undefined ? `
@@ -270,9 +325,25 @@
                                 <input type="text" class="form-control form-control-sm font-monospace fb-id" value="${escapeAttr(field.id || "")}">
                             </div>` : ""}
                             ${meta.has_options ? `
-                            <div class="mb-0">
+                            <div class="mb-2">
                                 <label class="form-label small mb-1">Choices <span class="fw-normal">(one per line)</span></label>
                                 <textarea class="form-control form-control-sm fb-options" rows="3">${escapeText((field.options || []).join("\n"))}</textarea>
+                            </div>` : ""}
+                            ${isQuizMode && (field.type === "yes_no" || field.type === "single_choice") ? `
+                            <div class="mb-0 mt-2">
+                                <label class="form-label small mb-1">Correct answer <span class="fw-normal">(for scoring)</span></label>
+                                ${field.type === "yes_no" ? `
+                                <select class="form-select form-select-sm fb-correct">
+                                    <option value="">— not scored —</option>
+                                    <option value="yes" ${field.correct_answer === "yes" ? "selected" : ""}>Yes</option>
+                                    <option value="no" ${field.correct_answer === "no" ? "selected" : ""}>No</option>
+                                </select>` : `
+                                <select class="form-select form-select-sm fb-correct">
+                                    <option value="">— not scored —</option>
+                                    ${(field.options || []).map((opt) => `
+                                    <option value="${escapeAttr(opt)}" ${field.correct_answer === opt ? "selected" : ""}>${escapeText(opt)}</option>
+                                    `).join("")}
+                                </select>`}
                             </div>` : ""}
                         </div>
                     </div>
@@ -300,8 +371,9 @@
 
             const filledBy = card.querySelector(".fb-filled-by");
             if (filledBy) {
-                filledBy.addEventListener("change", (e) => {
-                    field.filled_by = e.target.value;
+                filledBy.addEventListener("change", () => {
+                    const selected = Array.from(filledBy.selectedOptions).map((o) => o.value);
+                    field.filled_by = selected.length === 1 ? selected[0] : (selected.length ? selected : "staff");
                     refresh();
                 });
             }
@@ -318,6 +390,14 @@
             if (options) {
                 options.addEventListener("input", (e) => {
                     field.options = e.target.value.split("\n").map((s) => s.trim()).filter(Boolean);
+                    refresh();
+                });
+            }
+
+            const correct = card.querySelector(".fb-correct");
+            if (correct) {
+                correct.addEventListener("change", (e) => {
+                    field.correct_answer = e.target.value;
                     refresh();
                 });
             }
@@ -363,14 +443,27 @@
             fieldsList.appendChild(card);
         });
 
-        renderPreview(previewStaff, "staff");
-        renderPreview(previewReviewer, "reviewer");
+        renderAllPreviews();
         syncHiddenInput();
     }
 
+    function renderAllPreviews() {
+        if (!previewRoot) return;
+        previewRoot.innerHTML = "";
+        filledByChoices.forEach((choice, index) => {
+            const label = document.createElement("p");
+            label.className = "small text-muted" + (index ? " mt-4" : "");
+            label.textContent = choice.label;
+            previewRoot.appendChild(label);
+            const box = document.createElement("div");
+            box.className = "border rounded p-3 bg-light";
+            previewRoot.appendChild(box);
+            renderPreview(box, choice.id);
+        });
+    }
+
     function refresh() {
-        renderPreview(previewStaff, "staff");
-        renderPreview(previewReviewer, "reviewer");
+        renderAllPreviews();
         syncHiddenInput();
     }
 

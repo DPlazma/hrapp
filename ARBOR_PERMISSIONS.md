@@ -44,7 +44,7 @@ Status as of Sep 2026 after live testing against West Gate.
 
 | Entity / endpoint | Access | Used by HRapp | Notes |
 |-------------------|--------|---------------|--------|
-| **Staff** | GraphQL read | Test connection, staff import | `id`, `displayName`, `person` names, active/leaver flags |
+| **Staff** | GraphQL read | Test connection, staff import | `id`, `displayName`, `person` names, `primaryEmailAddress` / `emailAddresses`, active/leaver flags |
 | **StaffAbsenceCategory** | GraphQL read | Category mapping UI | `id`, `displayName` |
 | **staff-absence-categories** | REST read | Category hrefs for write-back | e.g. `/rest-v2/staff-absence-categories/PAID_HOLIDAY` |
 | **StaffContract** | GraphQL read | Contract lookup (optional) | Used in code but **not** included in absence create payload |
@@ -72,14 +72,19 @@ Status as of Sep 2026 after live testing against West Gate.
 |--------|----------------|
 | **StaffAbsence** | REST update (edit narrative, dates after create) |
 | **SicknessCategory** | If writing sickness absences from portal (currently sickness is office/Arbor-only) |
-| **Person** / email fields | Staff email in Arbor — not available on current GraphQL scope; linking is via Entra `employeeId` |
+| **Person** / nested email fields | Prefer **Staff.primaryEmailAddress** / **Staff.emailAddresses** (working). Nested `Person.emailAddresses` is not on the schema. |
 
 ---
 
 ## GraphQL fields in use
 
 ```
-Staff { id displayName isActiveInSchool leavingDate person { legalFirstName legalLastName preferredFirstName preferredLastName } }
+Staff {
+  id displayName isActiveInSchool leavingDate
+  primaryEmailAddress { emailAddress }
+  emailAddresses { emailAddress emailAddressType }
+  person { legalFirstName legalLastName preferredFirstName preferredLastName }
+}
 
 StaffAbsence(startDatetime_after: $since) { id startDatetime endDatetime narrative staff { id displayName } staffAbsenceCategory { id displayName } sicknessCategory { id displayName } }
 

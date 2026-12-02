@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}New template{% else %}Edit template{% endif %} — HR Portal{% endblock %}
+
+{% block content %}
+{% include "policies/_author_nav.html" %}
+
+<div class="mb-3">
+    <a href="{% url 'policies:template_list' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to templates
+    </a>
+</div>
+
+<h4 class="mb-1">{% if is_new %}New policy template{% else %}Edit: {{ template.name }}{% endif %}</h4>
+<p class="text-muted mb-4">
+    Templates only define branding and the front page. Body content is written when you create a policy.
+</p>
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card hero-card mb-3">
+                <div class="card-body">
+                    <h6 class="mb-3">Template details</h6>
+                    <div class="mb-3">
+                        <label class="form-label" for="pt-name">Template name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="pt-name" name="name"
+                               value="{{ form_data.name }}" required maxlength="120"
+                               placeholder="e.g. Statutory policy">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="pt-description">Description</label>
+                        <textarea class="form-control" id="pt-description" name="description" rows="2">{{ form_data.description }}</textarea>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label" for="pt-org">Organisation name</label>
+                            <input type="text" class="form-control" id="pt-org" name="organisation_name"
+                                   value="{{ form_data.organisation_name }}" maxlength="200">
+                        </div>
+                    </div>
+                    <div class="mb-3 mt-3">
+                        <label class="form-label" for="pt-header">Tagline (under logo)</label>
+                        <input type="text" class="form-control" id="pt-header" name="header_text"
+                               value="{{ form_data.header_text }}" maxlength="255"
+                               placeholder="e.g. LEARNING FOR LIFE">
+                        <div class="form-text">Leave blank if the tagline is already part of your logo image.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="pt-footer">Footer text</label>
+                        <input type="text" class="form-control" id="pt-footer" name="footer_text"
+                               value="{{ form_data.footer_text }}" maxlength="255">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label" for="pt-logo">Logo</label>
+                        <p class="form-text mt-0 mb-2">
+                            Prefer the full school brand lockup (as on your Word/PDF policies). Centred on the front page.
+                        </p>
+                        {% if template and template.logo %}
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <img src="{{ template.logo.url }}" alt="" class="rounded border bg-white"
+                                 style="max-height: 4.5rem; max-width: 10rem; object-fit: contain;">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="clear_logo" id="pt-clear-logo">
+                                <label class="form-check-label small" for="pt-clear-logo">Remove logo</label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        <input type="file" class="form-control" id="pt-logo" name="logo"
+                               accept="image/png,image/jpeg,image/webp,image/gif">
+                    </div>
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="pt-active"
+                               {% if form_data.is_active %}checked{% endif %}>
+                        <label class="form-check-label" for="pt-active">Active (available when creating policies)</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card hero-card">
+                <div class="card-body">
+                    <h6 class="mb-2">Front page — always included</h6>
+                    <p class="form-text mt-0 mb-3">
+                        Logo, policy title, document details table, then this note.
+                        Contents and document history are automatic when writing a policy.
+                    </p>
+                    <label class="form-label" for="pt-responsibility">Responsibility note</label>
+                    <textarea class="form-control" id="pt-responsibility" name="responsibility_text"
+                              rows="4">{{ form_data.responsibility_text }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card hero-card sticky-top" style="top: 1rem;">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0">What this template provides</h6>
+                </div>
+                <div class="card-body small">
+                    <ol class="mb-0 ps-3">
+                        <li class="mb-2"><strong>Front page</strong> — logo, title, details table, responsibility note</li>
+                        <li class="mb-2"><strong>Contents</strong> — built from the policy’s text headings</li>
+                        <li class="mb-2"><strong>Body</strong> — written in the policy editor (text / table / image)</li>
+                        <li><strong>Document history</strong> — at the end of the policy</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i>Save template
+        </button>
+        {% if template %}
+        <button type="submit" class="btn btn-outline-primary" name="save_and_preview" value="1">
+            <i class="bi bi-fullscreen me-1"></i>Save &amp; A4 preview
+        </button>
+        <a href="{% url 'policies:template_preview' template.pk %}" class="btn btn-outline-secondary" target="_blank">
+            A4 preview
+        </a>
+        {% else %}
+        <button type="submit" class="btn btn-outline-primary" name="save_and_preview" value="1">
+            <i class="bi bi-fullscreen me-1"></i>Save &amp; A4 preview
+        </button>
+        {% endif %}
+        <a href="{% url 'policies:template_list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}

@@ -9,9 +9,14 @@
     </a>
 </div>
 
-<h4 class="mb-1">Edit: {{ form_def.get_workflow_type_display }}</h4>
+<h4 class="mb-1">Edit: {{ form_def.display_name }}</h4>
 <p class="text-muted mb-4">
-    Build questions visually. Saving creates <strong>version {{ form_def.version|add:1 }}</strong>
+    {% if is_quiz %}
+    Policy-facing forms support <strong>correct answers</strong> on Yes/No or Pick one fields for scoring.
+    {% else %}
+    Build questions visually for this workflow form.
+    {% endif %}
+    Saving creates <strong>version {{ form_def.version|add:1 }}</strong>
     (current active version is {{ form_def.version }}).
 </p>
 
@@ -19,13 +24,55 @@
     {% csrf_token %}
     <input type="hidden" name="schema_json" id="fb-schema-json" value="">
 
+    <div class="card hero-card mb-3">
+        <div class="card-body py-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label" for="form-name">Form name</label>
+                    <input type="text" class="form-control" id="form-name" name="name"
+                           value="{{ form_def.display_name }}" maxlength="120" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label d-block">Used for</label>
+                    <div class="btn-group" role="group" aria-label="Form purpose">
+                        {% for value, label in purpose_choices %}
+                        <input type="radio" class="btn-check" name="purpose" id="edit-purpose-{{ value }}"
+                               value="{{ value }}" {% if form_def.purpose == value %}checked{% endif %}>
+                        <label class="btn btn-outline-primary btn-sm" for="edit-purpose-{{ value }}">{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-12" id="staff-form-tag-wrap">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_staff_form" id="is-staff-form"
+                               {% if form_def.is_staff_form and form_def.purpose != "policy" %}checked{% endif %}>
+                        <label class="form-check-label" for="is-staff-form">
+                            Show on <strong>Staff forms</strong> page (shareable link for logged-in staff)
+                        </label>
+                    </div>
+                    <div class="form-text">Policy-only forms stay on policy acknowledgement and never appear here.</div>
+                    {% if share_url %}
+                    <div class="mt-2 small">
+                        <span class="text-muted">Link:</span>
+                        <code class="user-select-all" id="editor-share-url">{{ share_url }}</code>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="copy-editor-share-url">Copy</button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="form-builder">
         {{ form_def.schema|json_script:"fb-initial-schema" }}
         {{ field_types|json_script:"fb-field-types" }}
+        {{ filled_by_choices|json_script:"fb-filled-by-choices" }}
 
         <div class="row g-4">
             <div class="col-lg-7">
-                <div class="card hero-card mb-3">
+                <div id="fb-fields"></div>
+
+                <div class="card hero-card mb-3 mt-3">
                     <div class="card-body">
                         <div class="d-flex flex-wrap gap-2 align-items-center">
                             <label class="form-label mb-0 me-1 fw-semibold">Add field</label>
@@ -41,8 +88,6 @@
                     </div>
                 </div>
 
-                <div id="fb-fields"></div>
-
                 <details class="mt-3">
                     <summary class="text-muted small" style="cursor: pointer;">Advanced: edit raw JSON</summary>
                     <textarea class="form-control font-monospace mt-2" id="fb-advanced-json" rows="10"></textarea>
@@ -56,10 +101,7 @@
                         <h6 class="mb-0"><i class="bi bi-eye me-1"></i>Preview</h6>
                     </div>
                     <div class="card-body">
-                        <p class="small text-muted">Staff view</p>
-                        <div id="fb-preview-staff" class="border rounded p-3 bg-light mb-4"></div>
-                        <p class="small text-muted">Reviewer view</p>
-                        <div id="fb-preview-reviewer" class="border rounded p-3 bg-light"></div>
+                        <div id="fb-previews"></div>
                     </div>
                 </div>
             </div>
@@ -76,5 +118,40 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/form-builder.js' %}"></script>
+{# Cache-bust: Whitenoise max-age is 4h; filename does not change on deploy. #}
+<script>window.FB_IS_QUIZ = {{ is_quiz|yesno:"true,false" }};</script>
+<script src="{% static 'js/form-builder.js' %}?v=quiz-1"></script>
+<script>
+(function () {
+    function syncStaffFormTag() {
+        const policy = document.getElementById("edit-purpose-policy");
+        const wrap = document.getElementById("staff-form-tag-wrap");
+        const box = document.getElementById("is-staff-form");
+        if (!wrap || !box) return;
+        const isPolicy = policy && policy.checked;
+        wrap.style.opacity = isPolicy ? "0.45" : "1";
+        box.disabled = !!isPolicy;
+        if (isPolicy) box.checked = false;
+    }
+    document.querySelectorAll('input[name="purpose"]').forEach(function (el) {
+        el.addEventListener("change", syncStaffFormTag);
+    });
+    syncStaffFormTag();
+
+    const copyBtn = document.getElementById("copy-editor-share-url");
+    const urlEl = document.getElementById("editor-share-url");
+    if (copyBtn && urlEl) {
+        copyBtn.addEventListener("click", async function () {
+            const text = urlEl.textContent.trim();
+            try {
+                await navigator.clipboard.writeText(text);
+                copyBtn.textContent = "Copied";
+                setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
+            } catch (e) {
+                window.prompt("Copy this link:", text);
+            }
+        });
+    }
+})();
+</script>
 {% endblock %}

@@ -13,3 +13,82 @@ services:
     ports:
       - "127.0.0.1:8001:8000"
     restart: unless-stopped
+
+  # Poll Arbor every 15 minutes for ended sickness absences → RTW workflow
+  arbor-poller:
+    build: .
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_PUBLIC_URL: https://hrapp.westgate.leicester.sch.uk
+    command: >
+      sh -c "while true; do
+               python manage.py poll_arbor_absences;
+               sleep 900;
+             done"
+    env_file: .env
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Daily policy review + acknowledgement reminder emails
+  policy-reminders:
+    build: .
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_PUBLIC_URL: https://hrapp.westgate.leicester.sch.uk
+    command: >
+      sh -c "while true; do
+               python manage.py send_policy_reminders;
+               sleep 86400;
+             done"
+    env_file: .env
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Daily timed workflow waits + overdue reminders; Arbor probation suggestions
+  workflow-scheduler:
+    build: .
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_PUBLIC_URL: https://hrapp.westgate.leicester.sch.uk
+    command: >
+      sh -c "while true; do
+               python manage.py process_workflow_cases;
+               python manage.py suggest_probation_from_arbor;
+               sleep 86400;
+             done"
+    env_file: .env
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Daily DB + media snapshot under ./backups
+  backup-scheduler:
+    build: .
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_PUBLIC_URL: https://hrapp.westgate.leicester.sch.uk
+      BACKUP_RETENTION_DAYS: "30"
+    command: >
+      sh -c "while true; do
+               python manage.py create_backup;
+               sleep 86400;
+             done"
+    env_file: .env
+    volumes:
+      - .:/app
+      - media_files:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped

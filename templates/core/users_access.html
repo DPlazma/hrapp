@@ -1,7 +1,34 @@
 {% extends "base.html" %}
 {% block title %}Users &amp; access — HR Portal{% endblock %}
+{% block main_class %}container-fluid px-4{% endblock %}
 
 {% block content %}
+<style>
+    .users-access-table { width: 100%; }
+    .users-access-table th.access-switch,
+    .users-access-table td.access-switch {
+        width: 1%;
+        white-space: nowrap;
+        text-align: center;
+        padding-left: 0.4rem;
+        padding-right: 0.4rem;
+        font-size: 0.8rem;
+    }
+    .users-access-table .form-switch {
+        padding-left: 0;
+        min-height: 0;
+        display: inline-block;
+    }
+    .users-access-table .form-switch .form-check-input {
+        margin-left: 0;
+        float: none;
+        position: static;
+    }
+    .users-access-table .arbor-id { width: 5.5rem; }
+    .users-access-table td.link-status { max-width: 16rem; }
+    .users-access-table td.workflow-roles { max-width: 14rem; }
+    .users-access-table td.workflow-roles .badge { white-space: normal; text-align: left; }
+</style>
 <div class="mb-3">
     <a href="{% url 'core:settings_hub' %}" class="text-decoration-none">
         <i class="bi bi-arrow-left me-1"></i>Back to Settings
@@ -13,8 +40,9 @@
     <span class="text-muted small">{{ active_count }} active / {{ total_count }} total · {{ linked_count }} linked</span>
 </div>
 <p class="text-muted">
-    Troubleshoot Microsoft ↔ Arbor linking, portal admin access, and account status.
+    Troubleshoot Microsoft ↔ Arbor linking, feature access, and account status.
     Workflow assignees are set on each step under <a href="{% url 'core:workflow_editor_list' %}">Workflows</a>.
+    Those assignees are who see <strong>Needs your attention</strong>. The switches below open a whole area.
 </p>
 
 <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
@@ -34,16 +62,21 @@
     {% csrf_token %}
     <div class="card hero-card">
         <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" id="users-table">
+            <table class="table table-sm align-middle mb-0 users-access-table" id="users-table">
                 <thead class="table-light">
                     <tr>
                         <th>User</th>
                         <th>Link status</th>
-                        <th style="width: 7em;">Arbor ID</th>
+                        <th>Arbor ID</th>
                         <th>Entra employeeId</th>
                         <th>Workflow roles</th>
-                        <th class="text-center" style="width: 6em;">Admin</th>
-                        <th class="text-center" style="width: 6em;">Active</th>
+                        <th class="access-switch" title="Policy templates and library">Author</th>
+                        <th class="access-switch" title="Return-to-work chase list, reminders, and dismissals">RTW</th>
+                        <th class="access-switch" title="View planned absences on Home (read-only unless named in the workflow)">Absence</th>
+                        <th class="access-switch" title="HR inbox, start probation, and edit probation details">Probation</th>
+                        <th class="access-switch" title="Staff records and reports">Staff</th>
+                        <th class="access-switch" title="Settings and user management">Admin</th>
+                        <th class="access-switch">Active</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -64,7 +97,7 @@
                                 <div><small class="text-success"><i class="bi bi-microsoft me-1"></i>SSO linked</small></div>
                             {% endif %}
                         </td>
-                        <td>
+                        <td class="link-status">
                             {% if r.link_status == "linked" %}
                                 <span class="badge text-bg-success">Linked</span>
                             {% elif r.link_status == "mismatch" %}
@@ -81,7 +114,7 @@
                         <td>
                             <input type="number" min="0" name="arbor_{{ r.user.pk }}"
                                    value="{{ r.arbor_staff_id|default_if_none:'' }}"
-                                   class="form-control form-control-sm" placeholder="—">
+                                   class="form-control form-control-sm arbor-id" placeholder="—">
                         </td>
                         <td>
                             {% if r.employee_id %}
@@ -90,7 +123,7 @@
                                 <span class="text-muted">—</span>
                             {% endif %}
                         </td>
-                        <td>
+                        <td class="workflow-roles">
                             {% if r.workflow_roles %}
                                 {% for label in r.workflow_roles %}
                                     <span class="badge text-bg-light border me-1">{{ label }}</span>
@@ -99,15 +132,50 @@
                                 <span class="text-muted">—</span>
                             {% endif %}
                         </td>
-                        <td class="text-center">
-                            <div class="form-check form-switch d-inline-block">
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="policy_author_{{ r.user.pk }}"
+                                       {% if r.profile and r.profile.is_policy_author %}checked{% endif %}
+                                       title="Policy templates and library">
+                            </div>
+                        </td>
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="rtw_{{ r.user.pk }}"
+                                       {% if r.profile and r.profile.can_manage_rtw %}checked{% endif %}
+                                       title="Return-to-work chase list">
+                            </div>
+                        </td>
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="absence_{{ r.user.pk }}"
+                                       {% if r.profile and r.profile.can_manage_absence %}checked{% endif %}
+                                       title="Other people's planned absences">
+                            </div>
+                        </td>
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="probation_{{ r.user.pk }}"
+                                       {% if r.profile and r.profile.can_manage_probation %}checked{% endif %}
+                                       title="HR inbox and starting probation">
+                            </div>
+                        </td>
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" class="form-check-input" name="staff_records_{{ r.user.pk }}"
+                                       {% if r.profile and r.profile.can_view_staff_records %}checked{% endif %}
+                                       title="Staff records and reports">
+                            </div>
+                        </td>
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
                                 <input type="checkbox" class="form-check-input" name="portal_admin_{{ r.user.pk }}"
                                        {% if r.user.is_staff %}checked{% endif %}
                                        {% if r.user.is_superuser %}disabled title="Superuser always has admin access"{% endif %}>
                             </div>
                         </td>
-                        <td class="text-center">
-                            <div class="form-check form-switch d-inline-block">
+                        <td class="access-switch">
+                            <div class="form-check form-switch">
                                 <input type="checkbox" class="form-check-input" name="active_{{ r.user.pk }}"
                                        {% if r.user.is_active %}checked{% endif %}
                                        {% if r.user.id == user.id %}disabled title="You cannot deactivate yourself"{% endif %}>
@@ -116,7 +184,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="text-muted text-center py-4">No users yet.</td>
+                        <td colspan="12" class="text-muted text-center py-4">No users yet.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -138,7 +206,12 @@
         <li><strong>Linked</strong> — Entra <code>employeeId</code> (e.g. <code>Stf_520</code>) matches the portal Arbor ID (<code>520</code>) and Microsoft SSO is connected.</li>
         <li><strong>Check Entra</strong> — SSO works but <code>employeeId</code> is missing or not parsed; check Azure API permissions include <code>User.Read</code>.</li>
         <li><strong>Awaiting SSO</strong> — Arbor import created <code>stf_xxx</code>; staff need to sign in with Microsoft to connect accounts.</li>
-        <li><strong>Portal admin</strong> — grants access to Settings (Arbor, SSO, this page). Separate from workflow step assignees on <a href="{% url 'core:workflow_editor_list' %}">Workflows</a>.</li>
+        <li><strong>Author</strong> — policy templates and the library. Everyone can still read and acknowledge policies.</li>
+        <li><strong>RTW</strong> — the awaiting return-to-work list, reminders, and dismissals.</li>
+        <li><strong>Absence</strong> — see the absence requests list on Home and open requests read-only. Approving, declining, and cancelling still need the person to be named on the workflow step (or the matching workflow role).</li>
+        <li><strong>Probation</strong> — the HR inbox, starting probation, and editing probation details. Someone named on a probation step still completes their own step.</li>
+        <li><strong>Staff</strong> — staff records and reports.</li>
+        <li><strong>Admin</strong> — Settings, including Arbor, SSO, and this page. It does not turn the other switches on.</li>
     </ul>
 </div>
 {% endblock %}

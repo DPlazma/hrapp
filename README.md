@@ -37,6 +37,11 @@ Run manually or via cron:
 docker compose exec web python manage.py poll_arbor_absences
 ```
 
+## Data protection
+
+Draft DPIA / DPO briefing for this portal: [`docs/DATA_PROTECTION_DPIA.md`](docs/DATA_PROTECTION_DPIA.md).  
+Signed DPIA, RoPA, and staff privacy notice belong in the school’s DPO / GDPR store; keep the repo file as the technical annex and update it when processing changes.
+
 ## Stack
 
 - Django 5 + PostgreSQL

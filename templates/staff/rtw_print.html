@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTW — {{ staff_name }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #fff; color: #111; }
+        .print-actions { margin-bottom: 1.5rem; }
+        dt { font-weight: 600; }
+        @media print {
+            .print-actions { display: none !important; }
+            body { font-size: 12pt; }
+            a { color: inherit; text-decoration: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="container py-4">
+    <div class="print-actions d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+        <a href="javascript:window.close()" class="btn btn-outline-secondary">Close</a>
+    </div>
+
+    <h1 class="h3 mb-1">Return-to-work record</h1>
+    <p class="text-muted mb-4">West Gate School HR Portal</p>
+
+    <dl class="row mb-4">
+        <dt class="col-sm-3">Staff</dt>
+        <dd class="col-sm-9">{{ staff_name }}</dd>
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">
+            {{ record.get_status_display }}
+            {% if record.was_escalated %}
+            <span class="badge text-bg-warning text-dark ms-1">Escalated</span>
+            {% endif %}
+        </dd>
+        {% if record.absence_snapshot %}
+        <dt class="col-sm-3">Absence</dt>
+        <dd class="col-sm-9">
+            {{ record.absence_snapshot.start_datetime|date:"d M Y H:i" }}
+            {% if record.absence_snapshot.end_datetime %}
+            – {{ record.absence_snapshot.end_datetime|date:"d M Y H:i" }}
+            {% endif %}
+            <div class="text-muted">{{ record.absence_snapshot.category_display }}</div>
+            {% if record.absence_snapshot.narrative and record.absence_snapshot.sickness_category %}
+            <div class="text-muted small">{{ record.absence_snapshot.sickness_category }}</div>
+            {% endif %}
+        </dd>
+        {% endif %}
+        <dt class="col-sm-3">Created</dt>
+        <dd class="col-sm-9">{{ record.created_at|date:"d M Y H:i" }}</dd>
+        {% if record.reviewed_by %}
+        <dt class="col-sm-3">Reviewed by</dt>
+        <dd class="col-sm-9">
+            {{ record.reviewed_by.get_full_name|default:record.reviewed_by.username }}
+            {% if record.reviewed_at %} on {{ record.reviewed_at|date:"d M Y H:i" }}{% endif %}
+        </dd>
+        {% endif %}
+        {% if record.was_escalated %}
+        <dt class="col-sm-3">Escalated</dt>
+        <dd class="col-sm-9">
+            {% if record.escalated_at %}{{ record.escalated_at|date:"d M Y H:i" }}{% else %}Yes{% endif %}
+            {% if record.escalation_reason %}<div>{{ record.escalation_reason }}</div>{% endif %}
+        </dd>
+        {% endif %}
+        {% if record.reviewer_notes %}
+        <dt class="col-sm-3">Reviewer notes</dt>
+        <dd class="col-sm-9">{{ record.reviewer_notes }}</dd>
+        {% endif %}
+    </dl>
+
+    {% if answer_sections %}
+    {% for section in answer_sections %}
+    <h2 class="h5 mt-4">{{ section.label }}</h2>
+    <dl class="row">
+        {% for row in section.rows %}
+        <dt class="col-sm-3">{{ row.label }}</dt>
+        <dd class="col-sm-9">{{ row.value }}</dd>
+        {% endfor %}
+    </dl>
+    {% endfor %}
+    {% elif answer_rows %}
+    <h2 class="h5">Staff answers</h2>
+    <dl class="row">
+        {% for row in answer_rows %}
+        <dt class="col-sm-3">{{ row.label }}</dt>
+        <dd class="col-sm-9">{{ row.value }}</dd>
+        {% endfor %}
+    </dl>
+    {% else %}
+    <p class="text-muted">No staff form answers recorded yet.</p>
+    {% endif %}
+</div>
+{% if auto_print %}
+<script>window.addEventListener("load", function () { window.print(); });</script>
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Return to work — HR Portal{% endblock %}
+
+{% block content %}
+<div class="form-page">
+    <h4 class="mb-1">Return-to-work form</h4>
+    <p class="text-muted mb-4">Please answer the questions below about your recent absence.</p>
+
+    {% if record.absence_snapshot %}
+    <div class="card hero-card mb-3">
+        <div class="card-body py-3">
+            <div class="small text-muted text-uppercase fw-semibold mb-1">Absence</div>
+            <div class="fw-semibold">
+                {{ record.absence_snapshot.start_datetime|date:"d M Y" }}
+                {% if record.absence_snapshot.end_datetime %}
+                – {{ record.absence_snapshot.end_datetime|date:"d M Y" }}
+                {% endif %}
+            </div>
+            <div class="text-muted">{{ record.absence_snapshot.category_display }}</div>
+            {% if record.absence_snapshot.narrative and record.absence_snapshot.sickness_category %}
+            <div class="text-muted small">{{ record.absence_snapshot.sickness_category }}</div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card hero-card">
+        <div class="card-body p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% include "workflows/_dynamic_form_fields.html" %}
+                <div class="d-flex gap-2 mt-2 pt-2 border-top">
+                    <button type="submit" class="btn btn-primary px-4">Submit form</button>
+                    <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Policy compliance — HR Portal{% endblock %}
+
+{% block content %}
+{% include "policies/_author_nav.html" %}
+
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+    <div>
+        <h4 class="mb-1">Compliance</h4>
+        <p class="text-muted mb-0">
+            Reviews due within {{ lead_days }} days, and staff acknowledgement progress.
+            Automated reminders run daily when email is enabled.
+        </p>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card hero-card h-100 border-danger">
+            <div class="card-body">
+                <div class="text-muted small">Reviews overdue</div>
+                <div class="fs-3 fw-semibold text-danger">{{ review.overdue|length }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card hero-card h-100 border-warning">
+            <div class="card-body">
+                <div class="text-muted small">Reviews due soon</div>
+                <div class="fs-3 fw-semibold">{{ review.due_soon|length }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Outstanding acknowledgements</div>
+                <div class="fs-3 fw-semibold">{{ outstanding|length }}{% if outstanding|length >= 100 %}+{% endif %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if review.overdue or review.due_soon %}
+<div class="card hero-card mb-4">
+    <div class="card-header bg-white fw-semibold">Reviews needing attention</div>
+    <ul class="list-group list-group-flush">
+        {% for p in review.overdue %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <span class="badge text-bg-danger me-1">Overdue</span>
+                <strong>{{ p.title }}</strong>
+                <div class="small text-muted">
+                    Next review {{ p.next_review_date|date:"d M Y" }}
+                    · Authors:
+                    {% for o in p.owners.all %}{{ o.get_full_name|default:o.username }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'policies:policy_edit' p.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <form method="post" action="{% url 'policies:remind_review' p.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'policies:compliance' %}">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Remind owners</button>
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+        {% for p in review.due_soon %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <span class="badge text-bg-warning text-dark me-1">Due soon</span>
+                <strong>{{ p.title }}</strong>
+                <div class="small text-muted">
+                    Next review {{ p.next_review_date|date:"d M Y" }}
+                    · Authors:
+                    {% for o in p.owners.all %}{{ o.get_full_name|default:o.username }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'policies:policy_edit' p.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <form method="post" action="{% url 'policies:remind_review' p.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'policies:compliance' %}">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Remind owners</button>
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="card hero-card mb-4">
+    <div class="card-header bg-white fw-semibold">Acknowledgement by policy</div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Policy</th>
+                    <th>Authors</th>
+                    <th>Acked</th>
+                    <th>Outstanding</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td class="fw-semibold">{{ row.policy.title }}</td>
+                    <td class="small text-muted">{{ row.owners|join:", "|default:"—" }}</td>
+                    <td>{{ row.stats.acknowledged }}/{{ row.stats.assigned }}</td>
+                    <td>
+                        {% if row.stats.outstanding %}
+                        <span class="badge text-bg-warning text-dark">{{ row.stats.outstanding }}</span>
+                        {% else %}
+                        <span class="text-muted">0</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{% url 'policies:compliance_detail' row.policy.pk %}" class="btn btn-sm btn-outline-primary">Details</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-muted text-center py-4">No published policies yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if outstanding %}
+<div class="card hero-card">
+    <div class="card-header bg-white fw-semibold">Outstanding acknowledgements</div>
+    <ul class="list-group list-group-flush">
+        {% for a in outstanding %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>{{ a.user.get_full_name|default:a.user.username }}</strong>
+                — {{ a.policy.title }}
+                <div class="small text-muted">Version {{ a.required_version }} · assigned {{ a.assigned_at|date:"d M Y" }}</div>
+            </div>
+            <form method="post" action="{% url 'policies:remind_ack' a.policy.pk a.user_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'policies:compliance' %}">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Remind</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endblock %}

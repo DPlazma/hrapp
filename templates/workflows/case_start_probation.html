@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Start probation — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'staff:staff_profile' staff_user.pk %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to profile
+    </a>
+</div>
+
+<h4 class="mb-1">Start probation</h4>
+<p class="text-muted mb-4">{{ staff_user.get_full_name|default:staff_user.username }}</p>
+
+<form method="post" class="card hero-card">
+    {% csrf_token %}
+    {% if suggestion_id %}<input type="hidden" name="suggestion" value="{{ suggestion_id }}">{% endif %}
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label" for="start_date">Probation start date</label>
+                <input type="date" class="form-control" id="start_date" name="start_date"
+                       value="{{ default_start|date:'Y-m-d' }}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="track">Track</label>
+                <select class="form-select" id="track" name="track">
+                    {% for value, label in track_choices %}
+                    <option value="{{ value }}" {% if profile.probation_track == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% for slot in start_slots %}
+            <div class="col-md-6">
+                <label class="form-label" for="start_slot_{{ slot.key }}">{{ slot.label }}</label>
+                <select class="form-select" id="start_slot_{{ slot.key }}"
+                        name="start_slot_{{ slot.key }}" required>
+                    <option value="">— select —</option>
+                    {% for u in staff_users %}
+                    <option value="{{ u.pk }}" {% if slot.selected_id == u.pk %}selected{% endif %}>
+                        {{ u.get_full_name|default:u.username }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <p class="form-text mb-0 text-muted">
+                    No “chosen when case starts” people are configured on this workflow.
+                </p>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="form-text mt-3">
+            Reviews are scheduled from the start date using the chosen track.
+            People selected here are used for the matching workflow steps.
+        </p>
+        <button type="submit" class="btn btn-primary mt-2">
+            <i class="bi bi-play-fill me-1"></i>Start probation
+        </button>
+    </div>
+</form>
+{% endblock %}

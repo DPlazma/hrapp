@@ -31,14 +31,14 @@ DEFAULT_RTW_FORM = [
         "id": "reviewer_notes",
         "type": "long_text",
         "label": "Reviewer notes",
-        "filled_by": "reviewer",
+        "filled_by": "rtw_review",
         "required": False,
     },
     {
         "id": "escalation_reason",
         "type": "long_text",
         "label": "Reason for referring to Business Manager",
-        "filled_by": "reviewer",
+        "filled_by": "rtw_review",
         "required": False,
     },
 ]
@@ -54,16 +54,72 @@ DEFAULT_PLANNED_ABSENCE_FORM = [
 ]
 
 
+DEFAULT_POLICY_QUIZ_FORM = [
+    {
+        "id": "read_understood",
+        "type": "yes_no",
+        "label": "I have read and understood this policy",
+        "filled_by": "staff",
+        "required": True,
+        "correct_answer": "yes",
+    },
+]
+
+DEFAULT_CUSTOM_FORM = [
+    {
+        "id": "notes",
+        "type": "long_text",
+        "label": "Notes",
+        "filled_by": "staff",
+        "required": False,
+    },
+]
+
+
 def ensure_default_forms(sender, **kwargs):
     from workflows.models import FormDefinition
+    from workflows.probation import (
+        DEFAULT_PROBATION_LEADER_FORM,
+        DEFAULT_PROBATION_MANAGER_FORM,
+    )
 
     defaults = [
-        ("rtw", DEFAULT_RTW_FORM),
-        ("planned_absence", DEFAULT_PLANNED_ABSENCE_FORM),
+        ("rtw", "Return to work", "workflow", "rtw", DEFAULT_RTW_FORM),
+        (
+            "planned_absence",
+            "Planned absence request",
+            "workflow",
+            "planned_absence",
+            DEFAULT_PLANNED_ABSENCE_FORM,
+        ),
+        (
+            "policy_quiz",
+            "Policy acknowledgement quiz",
+            "policy",
+            "policy_quiz",
+            DEFAULT_POLICY_QUIZ_FORM,
+        ),
+        (
+            "probation_manager",
+            "Probation — line manager review",
+            "workflow",
+            "custom",
+            DEFAULT_PROBATION_MANAGER_FORM,
+        ),
+        (
+            "probation_leader",
+            "Probation — pathway lead review",
+            "workflow",
+            "custom",
+            DEFAULT_PROBATION_LEADER_FORM,
+        ),
     ]
-    for workflow_type, schema in defaults:
-        if not FormDefinition.objects.filter(workflow_type=workflow_type).exists():
+    for key, name, purpose, workflow_type, schema in defaults:
+        if not FormDefinition.objects.filter(key=key).exists():
             FormDefinition.objects.create(
+                key=key,
+                name=name,
+                purpose=purpose,
                 workflow_type=workflow_type,
                 version=1,
                 schema=schema,

@@ -2,69 +2,59 @@
 {% block title %}Request time off — HR Portal{% endblock %}
 
 {% block content %}
-<h4 class="mb-4">Request time off</h4>
-<div class="card hero-card">
-    <div class="card-body">
-        <form method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Start date &amp; time</label>
-                    <input type="datetime-local" class="form-control" name="start_date" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">End date &amp; time</label>
-                    <input type="datetime-local" class="form-control" name="end_date" required>
-                </div>
-                <div class="col-12">
-                    <label class="form-label">Type of absence</label>
-                    <select class="form-select" name="absence_type" required>
-                        <option value="">Choose…</option>
-                        {% for t in absence_types %}
-                        <option value="{{ t }}">{{ t }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12">
-                    <label class="form-label">Brief reason (optional)</label>
-                    <textarea class="form-control" name="reason" rows="2"></textarea>
-                </div>
-                <div class="col-12">
-                    <label class="form-label">Evidence / attachments (optional)</label>
-                    <input type="file" class="form-control" name="evidence" multiple
-                           accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx">
-                    <div class="form-text">
-                        Attach appointment letters, etc. if you have them.
-                        PDF or images, max 10&nbsp;MB each. You can also be asked to add these later.
+<div class="form-page">
+    <h4 class="mb-1">Request time off</h4>
+    <p class="text-muted mb-4">Tell us when you need leave and we’ll send it for approval.</p>
+
+    <div class="card hero-card">
+        <div class="card-body p-4">
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                <div class="row g-3 mb-2">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="start_date">Start date &amp; time <span class="text-danger">*</span></label>
+                        <input type="datetime-local" class="form-control" id="start_date" name="start_date" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="end_date">End date &amp; time <span class="text-danger">*</span></label>
+                        <input type="datetime-local" class="form-control" id="end_date" name="end_date" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="absence_type">Type of absence <span class="text-danger">*</span></label>
+                        <select class="form-select" id="absence_type" name="absence_type" required>
+                            <option value="">Choose…</option>
+                            {% for t in absence_types %}
+                            <option value="{{ t }}">{{ t }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="reason">Brief reason <span class="text-muted fw-normal">(optional)</span></label>
+                        <textarea class="form-control" id="reason" name="reason" rows="3" placeholder="A short note helps reviewers"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="evidence">Evidence / attachments <span class="text-muted fw-normal">(optional)</span></label>
+                        <input type="file" class="form-control" id="evidence" name="evidence" multiple
+                               accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx">
+                        <div class="form-text">
+                            Appointment letters, etc. PDF or images, max 10&nbsp;MB each.
+                            You can also be asked to add these later.
+                        </div>
                     </div>
                 </div>
-            </div>
-            {% if form_blocks %}
-            <hr>
-            {% for block in form_blocks %}
-                {% if block.kind == "heading" %}
-                <h6 class="mt-2 mb-2 fw-semibold">{{ block.text }}</h6>
-                {% elif block.kind == "help" %}
-                <p class="text-muted small">{{ block.text }}</p>
-                {% elif block.kind == "field" %}
-                <div class="mb-3">
-                    <label class="form-label">{{ block.field.label }}{% if block.field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
-                    {{ block.field }}
-                    {% if block.field.errors %}<div class="text-danger small">{{ block.field.errors }}</div>{% endif %}
-                </div>
+
+                {% if form_blocks or extra_form %}
+                <hr class="my-4">
+                <h6 class="form-section-title mt-0">More details</h6>
+                {% include "workflows/_dynamic_form_fields.html" %}
                 {% endif %}
-            {% endfor %}
-            {% elif extra_form %}
-            <hr>
-            {% for field in extra_form %}
-            <div class="mb-3">
-                <label class="form-label">{{ field.label }}</label>
-                {{ field }}
-            </div>
-            {% endfor %}
-            {% endif %}
-            <button type="submit" class="btn btn-primary mt-3">Send request</button>
-        </form>
+
+                <div class="d-flex gap-2 mt-2 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary px-4">Send request</button>
+                    <a href="{% url 'core:dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 {% endblock %}

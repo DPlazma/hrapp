@@ -1,0 +1,144 @@
+    <div class="sheet-stack">
+        <section class="a4-page">
+            <div class="brand">
+                {% if template.logo %}
+                <img class="brand-logo" src="{{ template.logo.url }}" alt="{{ template.organisation_name }}">
+                {% endif %}
+                {% if template.header_text %}
+                <div class="brand-tagline">{{ template.header_text }}</div>
+                {% endif %}
+                {% if not template.logo and template.organisation_name %}
+                <div class="brand-org">{{ template.organisation_name }}</div>
+                {% endif %}
+            </div>
+
+            <h1 class="doc-title">{{ sample_title }}</h1>
+            {% if sample_subtitle %}<p class="doc-subtitle">{{ sample_subtitle }}</p>{% endif %}
+
+            <div class="section-label">Document details</div>
+            <table class="details-table">
+                <tr><td class="banner" colspan="4">This Policy was approved as follows:</td></tr>
+                {% for row in detail_rows %}
+                <tr>
+                    {% for label, value in row %}
+                    <td class="label">{% if label %}{{ label }}{% endif %}</td>
+                    <td class="value">{% if label %}{{ value }}{% endif %}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </table>
+
+            <div class="responsibility">
+                {% for para in responsibility_paras %}
+                <p>{{ para }}</p>
+                {% endfor %}
+            </div>
+            {% if template.footer_text %}
+            <div class="page-footer">{{ template.footer_text }}</div>
+            {% endif %}
+        </section>
+
+        <section class="a4-page">
+            <h2 class="page-heading">Contents</h2>
+            <div class="toc">
+                <ol>
+                    {% for entry in toc_entries %}
+                    <li>
+                        {{ entry.title }}
+                        {% if entry.children %}
+                        <ol>
+                            {% for child in entry.children %}
+                            <li>{{ child }}</li>
+                            {% endfor %}
+                        </ol>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li style="color:#777;">(Text headings appear here once added to the policy)</li>
+                    {% endfor %}
+                    <li>Document history</li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="a4-page">
+            <h2 class="page-heading">Policy body</h2>
+            {% if show_body_placeholder and not sections %}
+            <p style="color:#777;">Body content is written in the policy editor after choosing this template.</p>
+            {% endif %}
+            {% for block in sections %}
+            <div class="body-block">
+                {% if block.type == "heading_text" or block.type == "subheading_text" %}
+                {% if block.type == "subheading_text" %}
+                <h3>{{ block.title }}</h3>
+                {% else %}
+                <h2>{{ block.title }}</h2>
+                {% endif %}
+                {% if block.content %}
+                <div class="content">{{ block.content_html }}</div>
+                {% else %}
+                <div class="body-placeholder">No text yet</div>
+                {% endif %}
+                {% elif block.type == "table" %}
+                <h2>{{ block.title }}</h2>
+                <table class="history-table">
+                    <thead>
+                        <tr>{% for h in block.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+                    </thead>
+                    <tbody>
+                        {% for row in block.rows %}
+                        <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% elif block.type == "image" %}
+                <h2>{{ block.title }}</h2>
+                {% if block.images %}
+                <div class="image-gallery {% if block.images|length == 1 %}single{% endif %}">
+                    {% for item in block.images %}
+                    <div class="gallery-item">
+                        {% if item.image %}
+                        <img class="body-image" src="/media/{{ item.image }}" alt="{{ item.caption|default:block.title }}">
+                        {% else %}
+                        <div class="body-placeholder" style="text-align:center;padding:8mm 4mm;">
+                            <i class="bi bi-image"></i> No image
+                        </div>
+                        {% endif %}
+                        {% if item.caption %}<div class="caption">{{ item.caption }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="body-placeholder" style="text-align:center;padding:12mm 4mm;">
+                    <i class="bi bi-images"></i> No images yet
+                </div>
+                {% endif %}
+                {% endif %}
+            </div>
+            {% empty %}
+            {% if not show_body_placeholder %}
+            <p style="color:#777;">No body blocks yet.</p>
+            {% endif %}
+            {% endfor %}
+        </section>
+
+        <section class="a4-page">
+            <h2 class="page-heading">Document history</h2>
+            <table class="history-table">
+                <thead>
+                    <tr><th>Version</th><th>Date</th><th>Summary of changes</th></tr>
+                </thead>
+                <tbody>
+                    {% for entry in history_entries %}
+                    <tr>
+                        <td>{{ entry.version }}</td>
+                        <td>{{ entry.date|default:"—" }}</td>
+                        <td>{{ entry.summary|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td>1.0</td><td>—</td><td>Built from version history when published</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </div>

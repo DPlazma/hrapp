@@ -20,6 +20,9 @@
             <dt class="col-sm-3">Type</dt><dd class="col-sm-9">{{ req.absence_type }}</dd>
             <dt class="col-sm-3">Status</dt><dd class="col-sm-9">{{ req.get_status_display }}</dd>
             {% if req.reason %}<dt class="col-sm-3">Reason</dt><dd class="col-sm-9">{{ req.reason }}</dd>{% endif %}
+            {% for row in answer_rows %}
+            <dt class="col-sm-3">{{ row.label }}</dt><dd class="col-sm-9">{{ row.value }}</dd>
+            {% endfor %}
             {% if req.bm_comments %}<dt class="col-sm-3">BM comments</dt><dd class="col-sm-9">{{ req.bm_comments }}</dd>{% endif %}
             {% if req.head_comments %}<dt class="col-sm-3">Head comments</dt><dd class="col-sm-9">{{ req.head_comments }}</dd>{% endif %}
             {% if req.arbor_sync_error %}<dt class="col-sm-3">Arbor error</dt><dd class="col-sm-9 text-danger">{{ req.arbor_sync_error }}</dd>{% endif %}

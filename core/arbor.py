@@ -101,6 +101,8 @@ class ArborClient:
         data = self.graphql("""
             { Staff {
                 id displayName leavingDate isActiveInSchool
+                primaryEmailAddress { emailAddress }
+                emailAddresses { emailAddress emailAddressType }
                 person {
                     legalFirstName legalLastName
                     preferredFirstName preferredLastName
@@ -110,31 +112,65 @@ class ArborClient:
         staff = data.get("Staff", [])
         if include_inactive:
             return staff
-        return [
-            s for s in staff
-            if s.get("isActiveInSchool") and not s.get("leavingDate")
-        ]
+        return [s for s in staff if _is_current_staff(s)]
 
-    def fetch_staff_absences(self, since_days=90):
-        """Fetch staff absences updated recently (for sickness poll)."""
-        since = (datetime.utcnow() - timedelta(days=since_days)).strftime("%Y-%m-%d")
-        data = self.graphql(
-            """
-            query($since: Date!) {
-              StaffAbsence(startDatetime_after: $since) {
+    def fetch_staff_absences(self, since_days=400, page_size=250):
+        """Fetch staff absences starting after a cutoff (for sickness poll).
+
+        Arbor's GraphQL DateTime scalar rejects variables, so the cutoff is
+        inlined as a literal in ``Y-m-d H:i:s`` form.
+
+        Unpaged queries stop at 3000 rows, which drops newer absences once the
+        lookback window is larger than that. Page until a short page comes back.
+
+        Default lookback (~13 months) supports 12-month sickness stats on
+        staff profiles and RTW review.
+        """
+        since = (datetime.utcnow() - timedelta(days=since_days)).strftime(
+            "%Y-%m-%d 00:00:00"
+        )
+        fields = """
                 id
                 startDatetime
                 endDatetime
                 narrative
+                workingDays
+                workingHours
+                calculatedWorkingDays
+                calculatedWorkingHours
+                actualWorkingDays
+                actualWorkingHours
                 staff { id displayName }
                 staffAbsenceCategory { id displayName }
                 sicknessCategory { id displayName }
-              }
-            }
-            """,
-            variables={"since": since},
-        )
-        return data.get("StaffAbsence", [])
+        """
+        absences = []
+        page_size = max(1, int(page_size))
+        for page_num in range(80):
+            data = self.graphql(
+                f"""
+                {{
+                  StaffAbsence(
+                    startDatetime_after: "{since}",
+                    page_num: {page_num},
+                    page_size: {page_size}
+                  ) {{
+                    {fields}
+                  }}
+                }}
+                """
+            )
+            rows = data.get("StaffAbsence") or []
+            absences.extend(rows)
+            if len(rows) < page_size:
+                break
+        else:
+            logger.warning(
+                "StaffAbsence pagination stopped at %s pages (%s rows)",
+                80,
+                len(absences),
+            )
+        return absences
 
     def fetch_staff_absence_categories(self):
         """Return categories with GraphQL id/name plus REST href when available."""
@@ -152,6 +188,58 @@ class ArborClient:
                 cat.get("id")
             )
         return categories
+
+    def fetch_absences_for_staff(self, staff_id, since_days=120, page_size=100):
+        """Absences for one staff member (GraphQL ``staff__id`` filter)."""
+        since = (datetime.utcnow() - timedelta(days=since_days)).strftime(
+            "%Y-%m-%d 00:00:00"
+        )
+        staff_id = str(staff_id).strip()
+        fields = """
+                id
+                startDatetime
+                endDatetime
+                narrative
+                staff { id displayName }
+                staffAbsenceCategory { id displayName }
+                sicknessCategory { id displayName }
+        """
+        absences = []
+        page_size = max(1, int(page_size))
+        for page_num in range(40):
+            data = self.graphql(
+                f"""
+                {{
+                  StaffAbsence(
+                    staff__id: "{staff_id}",
+                    startDatetime_after: "{since}",
+                    page_num: {page_num},
+                    page_size: {page_size}
+                  ) {{
+                    {fields}
+                  }}
+                }}
+                """
+            )
+            rows = data.get("StaffAbsence") or []
+            absences.extend(rows)
+            if len(rows) < page_size:
+                break
+        return absences
+
+    def update_staff_absence(self, absence_id, absence_fields):
+        """Update an existing StaffAbsence via REST PUT."""
+        payload = {"request": {"staffAbsence": absence_fields}}
+        url = f"{self.rest_url}/staff-absences/{absence_id}"
+        resp = self.session.put(url, json=payload, timeout=60)
+        if resp.status_code >= 400:
+            raise RuntimeError(
+                f"Arbor update failed ({resp.status_code}): {(resp.text or '')[:500]}"
+            )
+        try:
+            return resp.json()
+        except Exception:
+            return {"raw": resp.text}
 
     def fetch_active_staff_contract(self, staff_id):
         """Return the best active StaffContract for a staff member, or None."""
@@ -233,6 +321,8 @@ class ArborClient:
         sickness_category_href=None,
         narrative="",
         staff_contract_href=None,  # ignored — not accepted on StaffAbsence create
+        approved_by_staff_href=None,
+        approved_datetime=None,
     ):
         absence = {
             "staff": {"entityType": "Staff", "href": staff_href},
@@ -251,9 +341,50 @@ class ArborClient:
             }
         if narrative:
             absence["narrative"] = narrative
+        if approved_by_staff_href:
+            absence["approvedByStaff"] = {
+                "entityType": "Staff",
+                "href": approved_by_staff_href,
+            }
+        if approved_datetime:
+            absence["approvedDatetime"] = approved_datetime
 
         payload = {"request": {"staffAbsence": absence}}
         return self.rest_post("staff-absences", payload)
+
+
+def _is_current_staff(member, today=None):
+    """Active in school, and not past their leaving date (future leaving dates OK)."""
+    if not member.get("isActiveInSchool"):
+        return False
+    leaving = member.get("leavingDate")
+    if not leaving:
+        return True
+    today = today or datetime.utcnow().date()
+    raw = str(leaving).strip()[:10]
+    try:
+        leave_date = datetime.strptime(raw, "%Y-%m-%d").date()
+    except ValueError:
+        return True
+    return leave_date >= today
+
+
+def staff_email_from_arbor(member):
+    """Best work email from a Staff GraphQL payload."""
+    primary = ((member or {}).get("primaryEmailAddress") or {}).get("emailAddress") or ""
+    if str(primary).strip():
+        return str(primary).strip()
+    work = personal = ""
+    for ea in (member or {}).get("emailAddresses") or []:
+        addr = str((ea or {}).get("emailAddress") or "").strip()
+        if not addr:
+            continue
+        etype = str((ea or {}).get("emailAddressType") or "").upper()
+        if etype == "WORK" and not work:
+            work = addr
+        elif not personal:
+            personal = addr
+    return work or personal
 
 
 def get_arbor_client():

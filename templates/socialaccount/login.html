@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Sign in with {{ provider.name }} — HR Portal{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-11 col-sm-8 col-md-5">
+        <div class="card hero-card">
+            <div class="card-body p-4 text-center">
+                <h4 class="mb-3">
+                    {% if process == "connect" %}
+                    Connect {{ provider.name }}
+                    {% else %}
+                    Sign in with {{ provider.name }}
+                    {% endif %}
+                </h4>
+                <p class="text-muted">
+                    {% if process == "connect" %}
+                    You are about to connect a {{ provider.name }} account to the HR Portal.
+                    {% else %}
+                    Continue to {{ provider.name }} to sign in to the HR Portal.
+                    {% endif %}
+                </p>
+                <form method="post" action="">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary w-100">Continue</button>
+                </form>
+                <p class="mb-0 mt-3">
+                    <a href="{% url 'account_login' %}">Back to sign in</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

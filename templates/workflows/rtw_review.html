@@ -2,27 +2,137 @@
 {% block title %}RTW review — HR Portal{% endblock %}
 
 {% block content %}
-<h4 class="mb-4">{{ review.step_label }}: {{ record.absence_snapshot.staff_name }}</h4>
+<div class="position-sticky top-0 z-3 mb-3 pt-1">
+    <div class="card hero-card border-0 shadow-sm" style="background: #fff;">
+        <div class="card-body py-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div class="min-w-0">
+                    <div class="text-muted small text-uppercase fw-semibold mb-1">{{ review.step_label }}</div>
+                    <h4 class="mb-1">
+                        {{ staff_name }}
+                        {% if record.was_escalated %}
+                        <span class="badge text-bg-warning text-dark align-middle ms-1">Escalated</span>
+                        {% endif %}
+                    </h4>
+                    {% if record.absence_snapshot %}
+                    <div class="fw-semibold">
+                        {{ record.absence_snapshot.start_datetime|date:"d M Y" }}
+                        {% if record.absence_snapshot.end_datetime %}
+                        – {{ record.absence_snapshot.end_datetime|date:"d M Y" }}
+                        {% endif %}
+                    </div>
+                    <div class="text-muted">{{ record.absence_snapshot.category_display }}</div>
+                    {% if record.absence_snapshot.narrative and record.absence_snapshot.sickness_category %}
+                    <div class="text-muted small">{{ record.absence_snapshot.sickness_category }}</div>
+                    {% endif %}
+                    {% else %}
+                    <div class="text-muted">Return to work</div>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-3 gap-md-4">
+                    <div>
+                        <div class="text-muted small">This absence</div>
+                        <div class="fw-semibold fs-5">{{ absence_ctx.this_working_days_label }}</div>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Sickness · last 12 months</div>
+                        <div class="fw-semibold fs-5">
+                            {{ absence_ctx.absence_count_12m }}
+                            <span class="fs-6 fw-normal text-muted">
+                                absence{{ absence_ctx.absence_count_12m|pluralize }}
+                                · {{ absence_ctx.working_days_12m_label }}
+                            </span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Previous (excl. this)</div>
+                        <div class="fw-semibold fs-5">
+                            {{ absence_ctx.previous_count_12m }}
+                            <span class="fs-6 fw-normal text-muted">
+                                · {{ absence_ctx.previous_days_12m_label }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% if absence_ctx.coverage_note %}
+            <div class="small text-muted mt-2">{{ absence_ctx.coverage_note }}</div>
+            {% endif %}
+            <div class="mt-2 d-flex flex-wrap gap-2">
+                <a href="{% url 'staff:rtw_print' record.pk %}" class="btn btn-sm btn-outline-secondary" target="_blank">
+                    Print / PDF
+                </a>
+                {% if record.staff_user_id %}
+                <a href="{% url 'staff:staff_profile' record.staff_user_id %}?tab=overview" class="btn btn-sm btn-outline-secondary">
+                    Staff profile
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if self_conflict %}
+<div class="alert alert-warning hero-card border-0 mb-3" role="alert">
+    <div class="fw-semibold mb-1">You can’t review your own return-to-work</div>
+    <p class="mb-2 mb-md-1">
+        You completed this form, so someone else needs to action the review step.
+    </p>
+    {% if self_conflict.alternate_name %}
+    <p class="mb-0">
+        Suggested reviewer (backup on this workflow step):
+        <strong>{{ self_conflict.alternate_name }}</strong>.
+        Ask them to open it from My tasks, or check Settings → Workflows if the
+        backup person needs updating.
+    </p>
+    {% else %}
+    <p class="mb-0">
+        No backup person is set on this workflow step yet.
+        Ask an admin to name a backup under Settings → Workflows, or ask another
+        colleague who reviews return-to-work to action it.
+    </p>
+    {% endif %}
+</div>
+{% endif %}
+
 <div class="card hero-card mb-3">
     <div class="card-body">
-        <p>Absence: {{ record.absence_snapshot.start_datetime|date:"d M Y" }}
-           {% if record.absence_snapshot.end_datetime %}– {{ record.absence_snapshot.end_datetime|date:"d M Y" }}{% endif %}</p>
-        <p class="text-muted mb-0">{{ record.absence_snapshot.category }}</p>
-        {% if record.form_submission %}
-        <hr>
-        <h6>Staff answers</h6>
-        <dl>
-            {% for key, value in record.form_submission.answers.items %}
-            <dt>{{ key }}</dt><dd>{{ value }}</dd>
+        {% if answer_sections %}
+        {% for section in answer_sections %}
+        <h6 class="{% if not forloop.first %}mt-3{% endif %}">{{ section.label }}</h6>
+        <dl class="mb-2">
+            {% for row in section.rows %}
+            <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
             {% endfor %}
         </dl>
+        {% endfor %}
+        {% elif answer_rows %}
+        <h6>Staff answers</h6>
+        <dl class="mb-0">
+            {% for row in answer_rows %}
+            <dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>
+            {% endfor %}
+        </dl>
+        {% else %}
+        <p class="text-muted mb-0">No staff answers recorded yet.</p>
+        {% endif %}
+        {% if record.escalation_reason and record.was_escalated %}
+        <hr>
+        <h6>Referral reason</h6>
+        <p class="mb-0">{{ record.escalation_reason }}</p>
         {% endif %}
     </div>
 </div>
-{% if review.action_buttons or review.show_comments %}
+{% if not self_conflict %}
+{% if review.action_buttons or review.show_comments or form_blocks %}
 <form method="post" class="card hero-card">
     <div class="card-body">
         {% csrf_token %}
+        {% if form_blocks %}
+        <h6 class="fw-semibold mb-3">Questions for this step</h6>
+        {% include "workflows/_dynamic_form_fields.html" %}
+        <hr>
+        {% endif %}
         {% if review.show_comments %}
         <div class="mb-3">
             <label class="form-label">Reviewer notes</label>
@@ -31,7 +141,7 @@
         {% endif %}
         {% if "escalate" in review.action_set %}
         <div class="mb-3">
-            <label class="form-label">Reason for referring to Business Manager (if escalating)</label>
+            <label class="form-label">Reason for referring onwards (if escalating)</label>
             <textarea class="form-control" name="escalation_reason" rows="2">{{ record.escalation_reason }}</textarea>
         </div>
         {% endif %}
@@ -47,5 +157,10 @@
         {% endif %}
     </div>
 </form>
+{% endif %}
+{% else %}
+<div class="mb-3">
+    <a href="{% url 'workflows:my_tasks' %}" class="btn btn-outline-secondary">Back to My tasks</a>
+</div>
 {% endif %}
 {% endblock %}

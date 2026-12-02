@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Reports — HR Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h4 class="mb-0"><i class="bi bi-bar-chart-line me-2"></i>Reports</h4>
+    <a href="{% url 'staff:staff_list' %}" class="btn btn-sm btn-outline-secondary">Staff records</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Awaiting staff form</div>
+                <div class="fs-3 fw-semibold">{{ workload.pending_staff }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Awaiting PA / HR review</div>
+                <div class="fs-3 fw-semibold">{{ workload.pending_review }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">With Business Manager</div>
+                <div class="fs-3 fw-semibold">{{ workload.escalated }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Further action required</div>
+                <div class="fs-3 fw-semibold">{{ workload.further_action }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Sickness absences · last 12 months</div>
+                <div class="fs-3 fw-semibold">{{ sickness.absence_count }}</div>
+                <div class="small text-muted">Across {{ sickness.staff_with_sickness }} staff</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Working days lost · last 12 months</div>
+                <div class="fs-3 fw-semibold">{{ sickness.working_days_label }}</div>
+                <div class="small text-muted">From Arbor working days</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <div class="text-muted small">Period</div>
+                <div class="fw-semibold">
+                    {{ sickness.since|date:"d M Y" }} – {{ sickness.as_of|date:"d M Y" }}
+                </div>
+                <div class="small text-muted mt-1">Rolling 12 months from synced Arbor data</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card hero-card mb-4">
+    <div class="card-body">
+        <h5 class="mb-1">Run a staff report</h5>
+        <p class="text-muted small mb-3">
+            Search for a staff member to open a printable sickness and return-to-work summary.
+        </p>
+        <form method="get" class="mb-0">
+            <div class="input-group">
+                <input type="search" class="form-control" name="q" value="{{ q }}"
+                       placeholder="Search by name, email, or Arbor ID…" autofocus>
+                <button class="btn btn-primary" type="submit">Search</button>
+            </div>
+        </form>
+        {% if q %}
+        <ul class="list-group list-group-flush mt-3">
+            {% for profile in search_profiles %}
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                <div>
+                    <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
+                    <div class="small text-muted">
+                        {% if profile.user.email %}{{ profile.user.email }} · {% endif %}
+                        {% if profile.arbor_staff_id %}Arbor {{ profile.arbor_staff_id }}{% else %}No Arbor ID{% endif %}
+                    </div>
+                </div>
+                <a href="{% url 'staff:staff_report' profile.user_id %}" class="btn btn-sm btn-primary">Open report</a>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted px-0">No matching staff.</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card hero-card h-100">
+            <div class="card-header bg-white fw-semibold">Highest sickness days · last 12 months</div>
+            <div class="panel-scroll">
+                <ul class="list-group list-group-flush">
+                    {% for row in sickness.top_absentees %}
+                    <li class="list-group-item d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="fw-semibold">{{ row.display_name }}</div>
+                            <div class="small text-muted">
+                                {{ row.absence_count }} absence{{ row.absence_count|pluralize }}
+                                · {{ row.working_days_label }}
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% if row.user_id %}
+                            <a href="{% url 'staff:staff_report' row.user_id %}" class="btn btn-sm btn-outline-primary">Report</a>
+                            <a href="{% url 'staff:staff_profile' row.user_id %}" class="btn btn-sm btn-outline-secondary">Profile</a>
+                            {% endif %}
+                        </div>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">No sickness absences in this period.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card hero-card h-100">
+            <div class="card-header bg-white fw-semibold">Further action required</div>
+            <div class="panel-scroll">
+                <ul class="list-group list-group-flush">
+                    {% for row in further_action_rows %}
+                    <li class="list-group-item">
+                        <div class="fw-semibold">{{ row.staff_name }}</div>
+                        <div class="small text-muted">
+                            {% if row.period %}{{ row.period }} · {% endif %}{{ row.category }}
+                        </div>
+                        <div class="mt-2 d-flex flex-wrap gap-1">
+                            {% if row.user_id %}
+                            <a href="{% url 'staff:staff_report' row.user_id %}" class="btn btn-sm btn-outline-primary">Report</a>
+                            <a href="{% url 'staff:staff_profile' row.user_id %}?tab=rtw" class="btn btn-sm btn-outline-secondary">Profile</a>
+                            {% endif %}
+                        </div>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">Nothing flagged for further action.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

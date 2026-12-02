@@ -40,6 +40,12 @@
         {{ captures_json|json_script:"wb-captures" }}
         {{ email_to_modes_json|json_script:"wb-email-to-modes" }}
         {{ email_importance_json|json_script:"wb-email-importance" }}
+        {{ email_placeholder_help|json_script:"wb-email-placeholder-help" }}
+        {{ assignee_modes_json|json_script:"wb-assignee-modes" }}
+        {{ wait_units_json|json_script:"wb-wait-units" }}
+        {{ wait_from_modes_json|json_script:"wb-wait-from-modes" }}
+        {{ show_prior_modes_json|json_script:"wb-show-prior-modes" }}
+        {{ role_choices_json|json_script:"wb-role-choices" }}
         {{ staff_json|json_script:"wb-staff" }}
         {{ forms_json|json_script:"wb-forms" }}
 
@@ -83,7 +89,9 @@
                     </div>
                 </div>
 
-                <div class="card hero-card mb-3">
+                <div id="wb-steps"></div>
+
+                <div class="card hero-card mb-3 mt-3">
                     <div class="card-body d-flex flex-wrap gap-2 align-items-center">
                         <label class="form-label mb-0 me-1 fw-semibold">Add step</label>
                         <select class="form-select form-select-sm" id="wb-add-type" style="max-width: 14rem;">
@@ -96,8 +104,6 @@
                         </button>
                     </div>
                 </div>
-
-                <div id="wb-steps"></div>
             </div>
 
             <div class="col-lg-5">
@@ -113,13 +119,20 @@
         </div>
     </div>
 
-    <div class="d-flex gap-2 mt-4">
+    <div class="d-flex flex-wrap gap-2 mt-4">
         <button type="submit" class="btn btn-primary">
             <i class="bi bi-save me-1"></i>Save new version
         </button>
         <a href="{% url 'core:workflow_editor_list' %}" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>
+{% if not is_system %}
+<form method="post" action="{% url 'core:workflow_editor_delete' workflow.key %}" class="mt-3"
+      onsubmit="return confirm('Delete workflow “{{ workflow.name|escapejs }}”? This cannot be undone.');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger">Delete workflow</button>
+</form>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

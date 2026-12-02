@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Workflow cases — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'core:dashboard' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Dashboard
+    </a>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h4 class="mb-1">Workflow cases</h4>
+        <p class="text-muted mb-0">Timed processes such as probation.</p>
+    </div>
+    <a href="{% url 'workflows:hr_inbox' %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-inbox me-1"></i>HR inbox
+    </a>
+</div>
+
+<div class="btn-group mb-3" role="group">
+    <a href="?status=open" class="btn btn-sm {% if status == 'open' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Open</a>
+    <a href="?status=completed" class="btn btn-sm {% if status == 'completed' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Completed</a>
+    <a href="?status=cancelled" class="btn btn-sm {% if status == 'cancelled' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Cancelled</a>
+    <a href="?status=all" class="btn btn-sm {% if status == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+</div>
+
+<div class="list-group hero-card">
+    {% for case in cases %}
+    <a href="{% url 'workflows:case_detail' case.pk %}" class="list-group-item list-group-item-action">
+        <div class="d-flex justify-content-between gap-2">
+            <div>
+                <strong>{{ case.subject_user.get_full_name|default:case.subject_user.username }}</strong>
+                <span class="text-muted"> — {{ case.workflow_key }}</span>
+                <div class="small text-muted">
+                    Start {{ case.start_date|date:"d M Y" }}
+                    {% if case.track %} · track {{ case.track }}{% endif %}
+                    {% if case.current_step_id %} · current: {{ case.current_step_id }}{% endif %}
+                </div>
+            </div>
+            <span class="badge text-bg-{% if case.status == 'open' %}primary{% elif case.status == 'completed' %}success{% else %}secondary{% endif %} align-self-start">
+                {{ case.get_status_display }}
+            </span>
+        </div>
+    </a>
+    {% empty %}
+    <div class="list-group-item text-muted">No cases.</div>
+    {% endfor %}
+</div>
+{% endblock %}

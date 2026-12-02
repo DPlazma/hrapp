@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}{{ case.subject_user.get_full_name|default:case.subject_user.username }} — {{ case.workflow_key }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    {% if is_hr %}
+    <a href="{% url 'workflows:case_list' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Cases
+    </a>
+    {% else %}
+    <a href="{% url 'core:dashboard' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Dashboard
+    </a>
+    {% endif %}
+</div>
+
+<div class="card hero-card mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <div>
+                <h4 class="mb-1">{{ case.workflow_key|title }} — {{ case.subject_user.get_full_name|default:case.subject_user.username }}</h4>
+                <p class="text-muted mb-0">
+                    Start {{ case.start_date|date:"d M Y" }}
+                    {% if case.track %} · {{ case.track }}{% endif %}
+                    · <span class="badge text-bg-{% if case.status == 'open' %}primary{% elif case.status == 'completed' %}success{% else %}secondary{% endif %}">{{ case.get_status_display }}</span>
+                    {% if case.outcome %} · {{ case.outcome }}{% endif %}
+                </p>
+            </div>
+            {% if is_hr and case.status == "open" %}
+            <form method="post" action="{% url 'workflows:case_cancel' case.pk %}" onsubmit="return confirm('Cancel this case?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Cancel case</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card hero-card">
+            <div class="card-header bg-white fw-semibold">Timeline</div>
+            <ul class="list-group list-group-flush">
+                {% for step in steps %}
+                <li class="list-group-item">
+                    <div class="fw-semibold">{{ step.label }}</div>
+                    <div class="small text-muted">
+                        {{ step.get_status_display }}
+                        {% if step.due_at %} · due {{ step.due_at|date:"d M Y" }}{% endif %}
+                        {% if step.assignee %} · {{ step.assignee.get_full_name|default:step.assignee.username }}{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        {% if packs %}
+        <div class="card hero-card mb-4">
+            <div class="card-header bg-white fw-semibold">
+                {% if active and can_act %}Earlier answers for this step{% else %}Completed forms &amp; decisions{% endif %}
+            </div>
+            <div class="card-body">
+                {% for pack in packs %}
+                <div class="{% if not forloop.last %}mb-4 pb-3 border-bottom{% endif %}">
+                    <h6 class="mb-2">{{ pack.step.label }}</h6>
+                    {% if pack.step.completed_by %}
+                    <p class="small text-muted mb-2">
+                        By {{ pack.step.completed_by.get_full_name|default:pack.step.completed_by.username }}
+                        {% if pack.step.completed_at %} · {{ pack.step.completed_at|date:"d M Y H:i" }}{% endif %}
+                    </p>
+                    {% endif %}
+                    {% if pack.decision %}
+                    <p class="mb-2">
+                        {% if pack.decision.action %}
+                        <span class="badge text-bg-light border">{{ pack.decision.action|title }}</span>
+                        {% endif %}
+                        {% if pack.decision.notes %}
+                        <span class="ms-1">{{ pack.decision.notes }}</span>
+                        {% endif %}
+                    </p>
+                    {% endif %}
+                    {% if pack.show_answers %}
+                    <dl class="row mb-0">
+                        {% for row in pack.rows %}
+                        <dt class="col-sm-4">{{ row.label }}</dt>
+                        <dd class="col-sm-8">{{ row.value }}</dd>
+                        {% empty %}
+                        <dd class="col-12 text-muted">No answers recorded.</dd>
+                        {% endfor %}
+                    </dl>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if active and can_act %}
+        <div class="card hero-card">
+            <div class="card-header bg-white fw-semibold">{{ active.label }}</div>
+            <div class="card-body">
+                {% if active.step_type == "form" and form_def %}
+                <form method="post" action="{% url 'workflows:case_complete_form' case.pk active.step_id %}">
+                    {% csrf_token %}
+                    {% include "workflows/_dynamic_form_fields.html" %}
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                </form>
+                {% elif active.step_type == "review" %}
+                <form method="post" action="{% url 'workflows:case_complete_review' case.pk active.step_id %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label" for="review-notes">Notes</label>
+                        <textarea class="form-control" id="review-notes" name="notes" rows="4"></textarea>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for action in active.config.actions %}
+                        <button type="submit" name="action" value="{{ action }}"
+                                class="btn {% if action == 'approve' %}btn-success{% elif action == 'decline' %}btn-outline-danger{% else %}btn-primary{% endif %}">
+                            {{ action|title }}
+                        </button>
+                        {% empty %}
+                        <button type="submit" name="action" value="approve" class="btn btn-success">Approve</button>
+                        <button type="submit" name="action" value="decline" class="btn btn-outline-danger">Decline</button>
+                        {% endfor %}
+                    </div>
+                </form>
+                {% else %}
+                <p class="text-muted mb-0">This step type is handled automatically.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% elif active %}
+        <div class="alert alert-secondary">
+            Waiting on
+            {% if active.assignee %}{{ active.assignee.get_full_name|default:active.assignee.username }}{% else %}an assignee{% endif %}
+            for <strong>{{ active.label }}</strong>.
+        </div>
+        {% elif case.status == "open" %}
+        <div class="alert alert-info">Waiting for a scheduled step to become due.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

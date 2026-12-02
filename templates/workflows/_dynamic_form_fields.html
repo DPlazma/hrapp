@@ -1,0 +1,41 @@
+{% comment %}
+Expects form_blocks (and optionally extra_form as fallback).
+Renders dynamic FormDefinition fields with Bootstrap styling.
+{% endcomment %}
+{% if form_blocks %}
+{% for block in form_blocks %}
+    {% if block.kind == "heading" %}
+    <h6 class="form-section-title">{{ block.text }}</h6>
+    {% elif block.kind == "help" %}
+    <p class="form-help">{{ block.text }}</p>
+    {% elif block.kind == "field" %}
+    <div class="mb-4">
+        <label class="form-label fw-semibold" {% if block.field.id_for_label %}for="{{ block.field.id_for_label }}"{% endif %}>
+            {{ block.field.label }}{% if block.field.field.required %} <span class="text-danger" title="Required">*</span>{% endif %}
+        </label>
+        {% if block.field_type == "yes_no" or block.field_type == "multiple_choice" %}
+        <div class="choice-list {% if block.field_type == "yes_no" %}choice-list-inline{% endif %}">
+            {% for check in block.field %}
+            <div class="form-check {% if block.field_type == "yes_no" %}form-check-inline{% endif %}">
+                {{ check.tag }}
+                <label class="form-check-label" for="{{ check.id_for_label }}">{{ check.choice_label }}</label>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        {{ block.field }}
+        {% endif %}
+        {% if block.field.help_text %}<div class="form-text">{{ block.field.help_text }}</div>{% endif %}
+        {% if block.field.errors %}<div class="invalid-feedback d-block">{{ block.field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+{% endfor %}
+{% elif extra_form %}
+{% for field in extra_form %}
+<div class="mb-4">
+    <label class="form-label fw-semibold" {% if field.id_for_label %}for="{{ field.id_for_label }}"{% endif %}>{{ field.label }}</label>
+    {{ field }}
+    {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+</div>
+{% endfor %}
+{% endif %}

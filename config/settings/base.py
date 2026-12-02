@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "core",
     "staff",
     "workflows",
+    "policies",
 ]
 
 MIDDLEWARE = [
@@ -52,6 +53,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "django.template.context_processors.media",
                 "core.context_processors.portal_settings",
             ],
         },
@@ -139,6 +141,12 @@ LOGGING = {
     "root": {"handlers": ["console"], "level": "WARNING"},
     "loggers": {
         "core.arbor": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "core.email": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "workflows.notifications": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "django.request": {
             "handlers": ["console"],
             "level": "ERROR",

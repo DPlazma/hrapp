@@ -30,6 +30,310 @@
     </div>
 </div>
 
+{% if show_workflow_cases %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <a href="{% url 'workflows:case_list' %}" class="btn btn-outline-primary w-100 action-btn hero-card">
+            <i class="bi bi-diagram-3 d-block fs-3 mb-2"></i>
+            Workflow cases
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a href="{% url 'workflows:hr_inbox' %}" class="btn btn-outline-primary w-100 action-btn hero-card">
+            <i class="bi bi-person-plus d-block fs-3 mb-2"></i>
+            HR inbox{% if hr_inbox_count %} <span class="badge text-bg-warning text-dark">{{ hr_inbox_count }}</span>{% endif %}
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% if pending_rtw %}
+<div class="card hero-card mb-4 border-danger">
+    <div class="card-header bg-white fw-semibold text-danger">
+        Return-to-work form needed
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for record in pending_rtw %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>
+                {% if record.absence_snapshot %}
+                {{ record.absence_snapshot.start_datetime|date:"d M Y" }}
+                {% if record.absence_snapshot.end_datetime %}
+                – {{ record.absence_snapshot.end_datetime|date:"d M Y" }}
+                {% endif %}
+                ({{ record.absence_snapshot.category_display }})
+                {% else %}
+                Return to work
+                {% endif %}
+            </span>
+            <a href="{% url 'workflows:rtw_complete' record.pk %}" class="btn btn-sm btn-danger">Complete form</a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if pending_policies %}
+<div class="card hero-card mb-4 border-warning">
+    <div class="card-header bg-white fw-semibold">
+        Policies to acknowledge
+        <span class="badge text-bg-warning text-dark ms-1">{{ pending_policies|length }}</span>
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for a in pending_policies %}
+        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+            <div>
+                <strong>{{ a.policy.title }}</strong>
+                <div class="small text-muted">Version {{ a.required_version }}</div>
+            </div>
+            <a href="{% url 'policies:policy_read' a.policy.pk %}" class="btn btn-sm btn-primary">Read</a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% if pending_policies|length >= 10 %}
+    <div class="card-footer bg-white">
+        <a href="{% url 'policies:home' %}">View all in My policies</a>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if awaiting_staff_rtw_total %}
+<div class="card hero-card mb-4 border-secondary" id="awaiting-rtw">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-semibold">
+            Awaiting staff return-to-work forms
+            <span class="badge text-bg-secondary ms-1">{{ awaiting_staff_rtw_count }}</span>
+            {% if rtw_period != "all" %}
+            <span class="small text-muted fw-normal">of {{ awaiting_staff_rtw_total }}</span>
+            {% endif %}
+        </div>
+        <select id="rtw-period" class="form-select form-select-sm" style="width: auto;" aria-label="Timescale">
+            {% for key, label in rtw_period_choices %}
+            <option value="{{ key }}" {% if rtw_period == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <form method="post" action="{% url 'workflows:rtw_bulk' %}" id="awaiting-rtw-form">
+        {% csrf_token %}
+        <input type="hidden" name="bulk_action" id="rtw-bulk-action" value="dismiss">
+        <input type="hidden" name="only_id" id="rtw-only-id" value="">
+        <input type="hidden" name="rtw_period" value="{{ rtw_period }}">
+        <div class="card-body border-bottom py-2 d-flex flex-wrap align-items-center gap-3">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="rtw-select-all">
+                <label class="form-check-label" for="rtw-select-all">Select all</label>
+            </div>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                    Bulk actions
+                </button>
+                <ul class="dropdown-menu">
+                    <li><button type="button" class="dropdown-item" id="rtw-bulk-remind">Remind</button></li>
+                    <li><button type="button" class="dropdown-item" id="rtw-bulk-dismiss">Dismiss</button></li>
+                </ul>
+            </div>
+        </div>
+        <div id="rtw-dismiss-panel" class="d-none border-bottom px-3 py-2 bg-light">
+            <label class="form-label mb-1" for="rtw-dismiss-reason">Reason for dismissing</label>
+            <div class="d-flex flex-wrap gap-2">
+                <input type="text" class="form-control form-control-sm" id="rtw-dismiss-reason" name="reason"
+                       maxlength="2000" placeholder="e.g. Staff member has left" style="max-width: 28rem;">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss</button>
+            </div>
+        </div>
+        <div class="panel-scroll" id="awaiting-rtw-list">
+            <ul class="list-group list-group-flush">
+                {% for item in awaiting_staff_rtw %}
+                <li class="list-group-item">
+                    <div class="d-flex align-items-start gap-2">
+                        <input class="form-check-input mt-1 flex-shrink-0 rtw-dismiss-check" type="checkbox"
+                               name="ids" value="{{ item.pk }}" aria-label="Select {{ item.who }}">
+                        <div class="flex-grow-1 min-w-0">
+                            <strong>{{ item.who }}</strong>
+                            <div class="small text-muted">{{ item.summary }}</div>
+                            {% if item.waiting_days is not None or item.last_reminded_at %}
+                            <div class="small text-muted d-flex flex-wrap align-items-center gap-2">
+                                {% if item.waiting_days is not None %}
+                                <span>
+                                    Waiting {{ item.waiting_days }} day{{ item.waiting_days|pluralize }}
+                                    {% if not item.linked %} · not linked to a portal user{% elif not item.has_email %} · no email on account{% endif %}
+                                </span>
+                                {% endif %}
+                                {% if item.last_reminded_at %}
+                                <span class="badge text-bg-info">
+                                    Reminded {{ item.last_reminded_at|date:"j M Y, H:i" }}
+                                    {% if item.reminder_count > 1 %} · {{ item.reminder_count }} times{% endif %}
+                                </span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex flex-shrink-0 gap-2 ms-2">
+                            {% if item.staff_user_id %}
+                            <a href="{% url 'staff:staff_profile' item.staff_user_id %}" class="btn btn-sm btn-outline-secondary">Profile</a>
+                            {% endif %}
+                            {% if item.linked and item.has_email %}
+                            <button type="submit" class="btn btn-sm btn-outline-primary" form="rtw-remind-{{ item.pk }}">Remind</button>
+                            {% else %}
+                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                    title="Needs a linked portal user with an email address">Remind</button>
+                            {% endif %}
+                            <button type="button" class="btn btn-sm btn-outline-secondary rtw-row-dismiss" data-id="{{ item.pk }}">Dismiss</button>
+                        </div>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted">Nothing in this period.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </form>
+    {% for item in awaiting_staff_rtw %}
+    {% if item.linked and item.has_email %}
+    <form id="rtw-remind-{{ item.pk }}" method="post" action="{% url 'workflows:rtw_remind' item.pk %}" class="d-none">
+        {% csrf_token %}
+        <input type="hidden" name="rtw_period" value="{{ rtw_period }}">
+    </form>
+    {% endif %}
+    {% endfor %}
+</div>
+<script>
+(function () {
+    var list = document.getElementById("awaiting-rtw-list");
+    var form = document.getElementById("awaiting-rtw-form");
+    var key = "awaitingRtwScroll";
+    var panel = document.getElementById("rtw-dismiss-panel");
+    var reason = document.getElementById("rtw-dismiss-reason");
+    var actionInput = document.getElementById("rtw-bulk-action");
+    var onlyInput = document.getElementById("rtw-only-id");
+    if (list) {
+        var saved = sessionStorage.getItem(key);
+        if (saved) {
+            list.scrollTop = Number(saved) || 0;
+            sessionStorage.removeItem(key);
+        }
+    }
+    function selectedCount() {
+        return document.querySelectorAll(".rtw-dismiss-check:checked").length;
+    }
+    function showDismiss(onlyId) {
+        if (actionInput) actionInput.value = "dismiss";
+        if (onlyInput) onlyInput.value = onlyId || "";
+        if (panel) panel.classList.remove("d-none");
+        if (reason) reason.focus();
+    }
+    if (form) {
+        form.addEventListener("submit", function (event) {
+            var action = actionInput ? actionInput.value : "dismiss";
+            var onlyId = onlyInput ? onlyInput.value : "";
+            if (!onlyId && !selectedCount()) {
+                event.preventDefault();
+                return;
+            }
+            if (action === "dismiss" && reason && !reason.value.trim()) {
+                event.preventDefault();
+                showDismiss(onlyId);
+                return;
+            }
+            if (list) sessionStorage.setItem(key, String(list.scrollTop));
+        });
+    }
+    var remind = document.getElementById("rtw-bulk-remind");
+    if (remind && form) {
+        remind.addEventListener("click", function () {
+            if (!selectedCount()) return;
+            if (actionInput) actionInput.value = "remind";
+            if (onlyInput) onlyInput.value = "";
+            if (list) sessionStorage.setItem(key, String(list.scrollTop));
+            form.requestSubmit();
+        });
+    }
+    var dismiss = document.getElementById("rtw-bulk-dismiss");
+    if (dismiss) {
+        dismiss.addEventListener("click", function () {
+            if (!selectedCount()) return;
+            showDismiss("");
+        });
+    }
+    document.querySelectorAll(".rtw-row-dismiss").forEach(function (button) {
+        button.addEventListener("click", function () {
+            showDismiss(button.getAttribute("data-id") || "");
+        });
+    });
+    var selectAll = document.getElementById("rtw-select-all");
+    if (selectAll) {
+        selectAll.addEventListener("change", function () {
+            document.querySelectorAll(".rtw-dismiss-check").forEach(function (box) {
+                box.checked = selectAll.checked;
+            });
+        });
+    }
+    var period = document.getElementById("rtw-period");
+    if (period) {
+        period.addEventListener("change", function () {
+            var params = new URLSearchParams(window.location.search);
+            if (!period.value || period.value === "all") params.delete("rtw_period");
+            else params.set("rtw_period", period.value);
+            var query = params.toString();
+            window.location = window.location.pathname + (query ? "?" + query : "") + "#awaiting-rtw";
+        });
+    }
+    if (location.hash === "#awaiting-rtw") {
+        var card = document.getElementById("awaiting-rtw");
+        if (card) card.scrollIntoView({block: "start"});
+    }
+})();
+</script>
+{% endif %}
+
+{% if show_absence_desk %}
+<div class="card hero-card mb-4 border-secondary" id="absence-desk">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-semibold">
+            Absence requests
+            <span class="badge text-bg-secondary ms-1">{{ absence_desk_count }}</span>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Absence request filter">
+            <a href="?{% if rtw_period and rtw_period != 'all' %}rtw_period={{ rtw_period }}&amp;{% endif %}absence_show=open#absence-desk"
+               class="btn {% if absence_desk_filter == 'open' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">Open</a>
+            <a href="?{% if rtw_period and rtw_period != 'all' %}rtw_period={{ rtw_period }}&amp;{% endif %}absence_show=completed#absence-desk"
+               class="btn {% if absence_desk_filter == 'completed' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">Completed</a>
+        </div>
+    </div>
+    <div class="panel-scroll">
+        <ul class="list-group list-group-flush">
+            {% for item in absence_desk %}
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <div class="min-w-0">
+                    <strong>{{ item.who }}</strong>
+                    <div class="small text-muted">{{ item.summary }}</div>
+                </div>
+                <div class="d-flex flex-shrink-0 align-items-center gap-2">
+                    <span class="badge text-bg-light border">{{ item.status }}</span>
+                    <a href="{% url 'workflows:request_detail' item.pk %}" class="btn btn-sm btn-outline-primary">Open</a>
+                </div>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted">
+                {% if absence_desk_filter == 'completed' %}
+                No completed absence requests.
+                {% else %}
+                No open absence requests.
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% if absence_desk_count > 50 %}
+    <div class="card-footer bg-white small text-muted">
+        Showing the 50 most recently updated.
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
 {% if awaiting_evidence %}
 <div class="card hero-card mb-4 border-warning">
     <div class="card-header bg-white fw-semibold text-warning-emphasis">
@@ -48,15 +352,17 @@
 
 {% if my_requests %}
 <div class="card hero-card mb-4">
-    <div class="card-header bg-white fw-semibold">My recent requests</div>
-    <ul class="list-group list-group-flush">
-        {% for req in my_requests %}
-        <li class="list-group-item d-flex justify-content-between">
-            <span>{{ req.period_display }} ({{ req.absence_type }})</span>
-            <a href="{% url 'workflows:request_detail' req.pk %}">{{ req.get_status_display }}</a>
-        </li>
-        {% endfor %}
-    </ul>
+    <div class="card-header bg-white fw-semibold">My requests</div>
+    <div class="panel-scroll">
+        <ul class="list-group list-group-flush">
+            {% for req in my_requests %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>{{ req.period_display }} ({{ req.absence_type }})</span>
+                <a href="{% url 'workflows:request_detail' req.pk %}">{{ req.get_status_display }}</a>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
 </div>
 {% endif %}
 

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Policy library — HR Portal{% endblock %}
+
+{% block content %}
+{% include "policies/_author_nav.html" %}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h4 class="mb-1">Policy library</h4>
+        <p class="text-muted mb-0">
+            {% if library_scope == "mine" %}
+            Showing policies you are responsible for.
+            {% else %}
+            Showing all policies.
+            {% endif %}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Library filter">
+            <a href="?scope=mine"
+               class="btn {% if library_scope == 'mine' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                My policies
+            </a>
+            <a href="?scope=all"
+               class="btn {% if library_scope == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                All policies
+            </a>
+        </div>
+        <a href="{% url 'policies:policy_new' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>New policy
+        </a>
+    </div>
+</div>
+
+{% if policies %}
+<div class="card hero-card">
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Title</th>
+                    <th>Authors</th>
+                    <th>Version</th>
+                    <th>Status</th>
+                    <th>Staff acks</th>
+                    <th>Updated</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in policies %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ p.title }}</div>
+                        <div class="small text-muted">{{ p.template.name }}</div>
+                    </td>
+                    <td class="small">
+                        {% if p.owner_names %}
+                        {{ p.owner_names|join:", " }}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ p.version }}</td>
+                    <td>
+                        {% if p.status == "published" %}
+                        <span class="badge text-bg-success">Published</span>
+                        {% elif p.status == "retired" %}
+                        <span class="badge text-bg-secondary">Retired</span>
+                        {% else %}
+                        <span class="badge text-bg-warning text-dark">Draft</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">
+                        {% if p.assignment_stats.assigned %}
+                        {{ p.assignment_stats.acknowledged }}/{{ p.assignment_stats.assigned }}
+                        {% if p.assignment_stats.outstanding %}
+                        <span class="text-warning">({{ p.assignment_stats.outstanding }} left)</span>
+                        {% endif %}
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ p.updated_at|date:"d M Y H:i" }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'policies:policy_edit' p.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <a href="{% url 'policies:policy_assign' p.pk %}" class="btn btn-sm btn-outline-primary">Assign</a>
+                        <a href="{% url 'policies:policy_preview' p.pk %}" class="btn btn-sm btn-outline-secondary" target="_blank">A4</a>
+                        <form method="post" action="{% url 'policies:policy_delete' p.pk %}" class="d-inline"
+                              onsubmit="return confirm('Delete “{{ p.title|escapejs }}”? This cannot be undone.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card hero-card">
+    <div class="card-body text-center py-5">
+        {% if library_scope == "mine" %}
+        <p class="text-muted mb-3">No policies assigned to you as author yet.</p>
+        <a href="?scope=all" class="btn btn-outline-primary me-2">View all policies</a>
+        {% else %}
+        <p class="text-muted mb-3">No policies yet.</p>
+        {% endif %}
+        {% if templates %}
+        <a href="{% url 'policies:policy_new' %}" class="btn btn-primary">New policy</a>
+        {% else %}
+        <a href="{% url 'policies:template_list' %}" class="btn btn-outline-primary">Create a template first</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

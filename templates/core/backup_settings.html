@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Backup & restore — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'core:settings_hub' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to Settings
+    </a>
+</div>
+
+<h4 class="mb-1"><i class="bi bi-safe me-2"></i>Backup &amp; restore</h4>
+<p class="text-muted mb-4">
+    Daily snapshots capture the database, uploaded files, and (via the server script) settings secrets.
+    Keep at least one recent copy somewhere other than this server.
+</p>
+
+<div class="card hero-card mb-4">
+    <div class="card-body">
+        <h5 class="mb-2">Create snapshot</h5>
+        <p class="text-muted small mb-3">
+            Saves a point-in-time copy of all portal data and media under <code>backups/</code> on the server.
+            Automatic daily backups also run on a schedule.
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-camera me-1"></i>Create snapshot now
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card hero-card mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0">Stored snapshots</h5>
+    </div>
+    <div class="list-group list-group-flush">
+        {% for snap in snapshots %}
+        <div class="list-group-item">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <strong>{{ snap.stamp }}</strong>
+                    <div class="small text-muted">
+                        {% if snap.created_at %}{{ snap.created_at|date:"d M Y H:i" }} · {% endif %}
+                        {{ snap.size }}
+                        {% if snap.has_database %} · database{% endif %}
+                        {% if snap.has_media %} · media{% endif %}
+                        {% if snap.has_env %} · env{% endif %}
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="download">
+                        <input type="hidden" name="stamp" value="{{ snap.stamp }}">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-download me-1"></i>Download
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="list-group-item text-muted">No snapshots yet. Create one above, or wait for the daily job.</div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if snapshots %}
+<div class="card hero-card border-danger mb-4">
+    <div class="card-body">
+        <h5 class="text-danger mb-2">Restore snapshot</h5>
+        <p class="small text-muted mb-3">
+            Overwrites the live database and/or uploaded files with the chosen snapshot.
+            For a rebuilt server, prefer <code>scripts/restore.sh</code> on the host
+            (see <code>docs/BACKUP_RESTORE.md</code>).
+        </p>
+        <form method="post" onsubmit="return confirm('This overwrites live data. Continue?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="restore">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="restore-stamp">Snapshot</label>
+                    <select class="form-select" id="restore-stamp" name="stamp" required>
+                        {% for snap in snapshots %}
+                        <option value="{{ snap.stamp }}">{{ snap.stamp }} ({{ snap.size }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="restore-confirm">Type RESTORE to confirm</label>
+                    <input type="text" class="form-control" id="restore-confirm" name="confirm"
+                           placeholder="RESTORE" autocomplete="off" required>
+                </div>
+                <div class="col-12">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="restore-db" name="restore_database" checked>
+                        <label class="form-check-label" for="restore-db">Database</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" id="restore-media" name="restore_media" checked>
+                        <label class="form-check-label" for="restore-media">Media files</label>
+                    </div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-danger mt-3">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Restore now
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card hero-card">
+    <div class="card-body">
+        <h5 class="mb-2">If the server dies</h5>
+        <ol class="mb-0 small text-muted">
+            <li>Redeploy the HRapp containers on a fresh host</li>
+            <li>Put the saved <code>env.bak</code> back as <code>.env</code></li>
+            <li>Copy the latest snapshot folder into <code>backups/</code></li>
+            <li>Run <code>./scripts/restore.sh backups/TIMESTAMP --yes</code></li>
+        </ol>
+    </div>
+</div>
+{% endblock %}

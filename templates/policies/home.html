@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Policies — HR Portal{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-3">
+    <div>
+        <h4 class="mb-1"><i class="bi bi-journal-text me-2"></i>Policies</h4>
+        <p class="text-muted mb-0">
+            {% if is_author %}
+            Read and acknowledge like everyone else; authors also manage the library and templates.
+            {% else %}
+            Policies assigned to you for reading and acknowledgement.
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+{% if is_author %}
+{% include "policies/_author_nav.html" %}
+{% endif %}
+
+{% if outstanding %}
+<div class="card hero-card mb-4 border-warning">
+    <div class="card-header bg-white fw-semibold">
+        Outstanding
+        <span class="badge text-bg-warning text-dark ms-1">{{ outstanding|length }}</span>
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for a in outstanding %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <div class="fw-semibold">{{ a.policy.title }}</div>
+                <div class="small text-muted">
+                    Version {{ a.required_version }}
+                    {% if a.policy.subtitle %}· {{ a.policy.subtitle }}{% endif %}
+                </div>
+            </div>
+            <a href="{% url 'policies:policy_read' a.policy.pk %}" class="btn btn-sm btn-primary">
+                Read &amp; acknowledge
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% else %}
+<div class="card hero-card mb-4">
+    <div class="card-body">
+        <h5 class="card-title mb-2">My policies</h5>
+        <p class="text-muted mb-0">
+            {% if completed %}
+            You’re up to date — nothing outstanding.
+            {% else %}
+            No policies are assigned to you yet.
+            {% endif %}
+        </p>
+    </div>
+</div>
+{% endif %}
+
+{% if completed %}
+<div class="card hero-card mb-4">
+    <div class="card-header bg-white fw-semibold">
+        Acknowledged
+        <span class="badge text-bg-success ms-1">{{ completed|length }}</span>
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for a in completed %}
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <div class="fw-semibold">{{ a.policy.title }}</div>
+                <div class="small text-muted">Version {{ a.required_version }}</div>
+            </div>
+            <a href="{% url 'policies:policy_read' a.policy.pk %}" class="btn btn-sm btn-outline-secondary">
+                View
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+{% if is_author %}
+<div class="row g-3 mt-1">
+    <div class="col-md-6">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <h6 class="mb-2"><i class="bi bi-collection me-1"></i>Library</h6>
+                <p class="text-muted small mb-3">
+                    {{ policy_count }} polic{{ policy_count|pluralize:"y,ies" }} — write content, add blocks, publish.
+                </p>
+                <a href="{% url 'policies:library' %}" class="btn btn-sm btn-primary">Open library</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card hero-card h-100">
+            <div class="card-body">
+                <h6 class="mb-2"><i class="bi bi-layout-text-window-reverse me-1"></i>Templates</h6>
+                <p class="text-muted small mb-3">
+                    {{ template_count }} active template{{ template_count|pluralize }} —
+                    logo, front page and branding only.
+                </p>
+                <a href="{% url 'policies:template_list' %}" class="btn btn-sm btn-outline-primary">Manage templates</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

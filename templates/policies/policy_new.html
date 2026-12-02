@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}New policy — HR Portal{% endblock %}
+
+{% block content %}
+{% include "policies/_author_nav.html" %}
+
+<div class="mb-3">
+    <a href="{% url 'policies:library' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to library
+    </a>
+</div>
+
+<h4 class="mb-1">New policy</h4>
+<p class="text-muted mb-4">Choose a template for branding and the front page, then write the body.</p>
+
+<form method="post" class="card hero-card">
+    {% csrf_token %}
+    <div class="card-body" style="max-width: 36rem;">
+        <div class="mb-3">
+            <label class="form-label" for="title">Title <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="title" name="title" required maxlength="255"
+                   placeholder="e.g. GDPR – Data Protection and Confidentiality Policy">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="subtitle">Subtitle</label>
+            <input type="text" class="form-control" id="subtitle" name="subtitle" maxlength="255"
+                   placeholder="e.g. Guidelines and procedures for promoting high standards">
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="template_id">Template <span class="text-danger">*</span></label>
+            <select class="form-select" id="template_id" name="template_id" required>
+                {% for t in templates %}
+                <option value="{{ t.pk }}">{{ t.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i>Create and write
+        </button>
+    </div>
+</form>
+{% endblock %}

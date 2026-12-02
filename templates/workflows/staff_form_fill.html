@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ form_def.display_name }} — HR Portal{% endblock %}
+
+{% block content %}
+<div class="form-page">
+    <div class="mb-3">
+        <a href="{% url 'staff_forms:list' %}" class="text-decoration-none">
+            <i class="bi bi-arrow-left me-1"></i>Staff forms
+        </a>
+    </div>
+
+    <h4 class="mb-1">{{ form_def.display_name }}</h4>
+    <p class="text-muted mb-4">Complete the fields below and submit.</p>
+
+    {% if is_admin and share_url %}
+    <div class="alert alert-light border small mb-3">
+        <div class="fw-semibold mb-1">Shareable link</div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <code class="user-select-all" id="staff-form-share-url">{{ share_url }}</code>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="copy-share-url">
+                Copy link
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card hero-card">
+        <div class="card-body p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% include "workflows/_dynamic_form_fields.html" %}
+                <div class="d-flex gap-2 mt-2 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary px-4">Submit</button>
+                    <a href="{% url 'staff_forms:list' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if is_admin and share_url %}
+<script>
+(function () {
+    const btn = document.getElementById("copy-share-url");
+    const el = document.getElementById("staff-form-share-url");
+    if (!btn || !el) return;
+    btn.addEventListener("click", async function () {
+        const text = el.textContent.trim();
+        try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = "Copied";
+            setTimeout(function () { btn.textContent = "Copy link"; }, 1500);
+        } catch (e) {
+            window.prompt("Copy this link:", text);
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

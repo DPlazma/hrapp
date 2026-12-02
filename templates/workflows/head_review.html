@@ -10,8 +10,10 @@
             <dt class="col-sm-4">Who</dt><dd class="col-sm-8">{{ req.requester.get_full_name|default:req.requester.username }}</dd>
             <dt class="col-sm-4">When</dt><dd class="col-sm-8">{{ req.period_display }}</dd>
             <dt class="col-sm-4">Why</dt><dd class="col-sm-8">{{ req.absence_type }}{% if req.reason %} — {{ req.reason }}{% endif %}</dd>
+            {% for row in answer_rows %}
+            <dt class="col-sm-4">{{ row.label }}</dt><dd class="col-sm-8">{{ row.value }}</dd>
+            {% endfor %}
             <dt class="col-sm-4">Cover required</dt><dd class="col-sm-8">{% if req.cover_required %}Yes{% elif req.cover_required == False %}No{% else %}—{% endif %}</dd>
-            <dt class="col-sm-4">Paid / unpaid</dt><dd class="col-sm-8">{{ req.get_payment_type_display|default:"Not set" }}</dd>
             <dt class="col-sm-4">BM comments</dt><dd class="col-sm-8">{{ req.bm_comments|default:"—" }}</dd>
         </dl>
     </div>
@@ -30,14 +32,97 @@
     </ul>
 </div>
 
-{% if review.action_buttons or review.show_comments %}
-<form method="post" class="card hero-card mb-3">
+{% if arbor_overlap_error %}
+<div class="alert alert-warning">Could not check Arbor for overlapping absences: {{ arbor_overlap_error }}</div>
+{% endif %}
+
+{% if arbor_overlaps %}
+<div class="card hero-card mb-3 border-warning" id="arbor-overlap">
+    <div class="card-header bg-white fw-semibold text-warning-emphasis">
+        Overlapping absence already in Arbor
+        {% if require_conflict_choice %}
+        <span class="badge text-bg-warning text-dark ms-1">Choose how to approve</span>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <p class="small text-muted mb-3">
+            This often happens when an emergency absence was logged in Arbor on the day,
+            and staff later submit the retrospective request. Pick what should happen on approve.
+        </p>
+        <ul class="list-group list-group-flush mb-3 border rounded">
+            {% for item in arbor_overlaps %}
+            <li class="list-group-item">
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="arbor_existing_id_ui" id="overlap-{{ item.id }}"
+                           value="{{ item.id }}" form="head-approve-form"
+                           {% if item.id == default_overlap_id %}checked{% endif %}>
+                    <label class="form-check-label" for="overlap-{{ item.id }}">
+                        <strong>{{ item.period_display }}</strong>
+                        {% if item.category %} · {{ item.category }}{% endif %}
+                        <div class="small text-muted">
+                            {% if item.narrative %}{{ item.narrative|truncatechars:140 }} · {% endif %}
+                            Match: {{ item.reasons|join:", " }}
+                        </div>
+                    </label>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+{% if review.action_buttons or review.show_comments or show_arbor_category %}
+<form method="post" class="card hero-card mb-3" id="head-approve-form">
     <div class="card-body">
         {% csrf_token %}
+        <input type="hidden" name="arbor_existing_id" id="arbor-existing-id" value="{{ default_overlap_id }}">
+        {% if show_arbor_category %}
+        <div class="mb-3">
+            <label class="form-label">Arbor absence category</label>
+            {% if arbor_categories_error %}
+            <div class="alert alert-warning py-2 small">Could not load categories: {{ arbor_categories_error }}</div>
+            {% endif %}
+            <select class="form-select" name="arbor_category_id" required>
+                <option value="">Choose category…</option>
+                {% for cat in arbor_categories %}
+                <option value="{{ cat.id }}" {% if selected_category_id == cat.id|stringformat:"s" %}selected{% endif %}>
+                    {{ cat.displayName }}
+                </option>
+                {% endfor %}
+            </select>
+            <div class="form-text">Confirm or change the category that will be written to Arbor on approve.</div>
+        </div>
+        {% endif %}
         {% if review.show_comments %}
         <div class="mb-3">
             <label class="form-label">Your comments (optional)</label>
             <textarea class="form-control" name="head_comments" rows="2">{{ req.head_comments }}</textarea>
+        </div>
+        {% endif %}
+        {% if arbor_overlaps %}
+        <div class="mb-3">
+            <label class="form-label">If approving — what should happen in Arbor?</label>
+            <div class="d-flex flex-column gap-2">
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="arbor_conflict_mode" id="mode-overwrite" value="overwrite" checked>
+                    <label class="form-check-label" for="mode-overwrite">
+                        <strong>Update existing</strong> — overwrite the selected Arbor absence with this request
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="arbor_conflict_mode" id="mode-skip" value="skip">
+                    <label class="form-check-label" for="mode-skip">
+                        <strong>Don’t write</strong> — approve here only; leave the Arbor absence as it is
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="arbor_conflict_mode" id="mode-add" value="add">
+                    <label class="form-check-label" for="mode-add">
+                        <strong>Add another</strong> — create a new Arbor absence as well (may duplicate)
+                    </label>
+                </div>
+            </div>
         </div>
         {% endif %}
         {% if review.action_buttons %}
@@ -52,6 +137,19 @@
         {% endif %}
     </div>
 </form>
+{% if arbor_overlaps %}
+<script>
+(function () {
+    var hidden = document.getElementById("arbor-existing-id");
+    document.querySelectorAll('input[name="arbor_existing_id_ui"]').forEach(function (radio) {
+        radio.addEventListener("change", function () {
+            if (hidden && radio.checked) hidden.value = radio.value;
+        });
+        if (radio.checked && hidden) hidden.value = radio.value;
+    });
+})();
+</script>
+{% endif %}
 {% endif %}
 
 {% if review.show_request_evidence %}

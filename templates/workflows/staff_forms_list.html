@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Staff forms — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'core:dashboard' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Home
+    </a>
+</div>
+
+<h4 class="mb-1">Staff forms</h4>
+<p class="text-muted mb-4">Forms you can fill in any time. Open one below, or use a shared link if you were sent one.</p>
+
+<div class="list-group hero-card">
+    {% for form in forms %}
+    <a href="{% url 'staff_forms:fill' form.key %}"
+       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">
+        <span>
+            <strong>{{ form.display_name }}</strong>
+        </span>
+        <i class="bi bi-chevron-right text-muted"></i>
+    </a>
+    {% empty %}
+    <div class="list-group-item text-muted">
+        No staff forms are published yet. An admin can tag forms in Settings → Forms.
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -29,6 +29,14 @@
         </a>
     </div>
     <div class="col-md-6">
+        <a href="{% url 'core:notification_settings' %}" class="card hero-card text-decoration-none text-dark h-100">
+            <div class="card-body">
+                <h5><i class="bi bi-bell me-2 text-warning"></i>Notifications</h5>
+                <p class="text-muted mb-0">Which emails are sent, and to whom</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
         <a href="{% url 'core:users_access' %}" class="card hero-card text-decoration-none text-dark h-100">
             <div class="card-body">
                 <h5><i class="bi bi-people me-2 text-secondary"></i>Users &amp; access</h5>
@@ -57,6 +65,14 @@
             <div class="card-body">
                 <h5><i class="bi bi-telephone me-2"></i>Portal</h5>
                 <p class="text-muted mb-0">Office phone number for sickness call-in</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="{% url 'core:backup_settings' %}" class="card hero-card text-decoration-none text-dark h-100">
+            <div class="card-body">
+                <h5><i class="bi bi-safe me-2 text-success"></i>Backup &amp; restore</h5>
+                <p class="text-muted mb-0">Daily snapshots, download, and disaster recovery</p>
             </div>
         </a>
     </div>

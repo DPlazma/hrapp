@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from core.models import ArborSettings, ArborSyncLog, EmailSettings, PortalSettings, SSOSettings, WorkflowRoleConfig
+from core.models import ArborSettings, ArborSyncLog, EmailSettings, NotificationSettings, PortalSettings, SSOSettings, WorkflowRoleConfig
 from staff.models import StaffProfile
 from workflows.models import (
     AbsenceAttachment,
@@ -14,6 +14,7 @@ from workflows.models import (
 
 admin.site.register(ArborSettings)
 admin.site.register(EmailSettings)
+admin.site.register(NotificationSettings)
 admin.site.register(PortalSettings)
 admin.site.register(SSOSettings)
 admin.site.register(WorkflowRoleConfig)

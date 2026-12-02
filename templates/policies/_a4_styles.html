@@ -1,0 +1,122 @@
+    <style>
+        :root {
+            --a4-width: 210mm;
+            --a4-height: 297mm;
+            --ink: #1a1a1a;
+            --muted: #555;
+            --rule: #333;
+            --band: #1e3a5f;
+            --table-head: #d6e6f5;
+            --table-label: #f0f0f0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #5a5a5a;
+            color: var(--ink);
+            font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+            font-size: 11pt;
+            line-height: 1.45;
+        }
+        .preview-toolbar {
+            position: sticky; top: 0; z-index: 20;
+            display: flex; flex-wrap: wrap; gap: 0.5rem;
+            align-items: center; justify-content: space-between;
+            padding: 0.65rem 1rem; background: #1f2937; color: #fff;
+        }
+        .preview-toolbar a, .preview-toolbar button {
+            display: inline-flex; align-items: center; gap: 0.35rem;
+            border: 1px solid rgba(255,255,255,.35); background: transparent;
+            color: #fff; border-radius: 0.4rem; padding: 0.35rem 0.75rem;
+            font-size: 0.9rem; text-decoration: none; cursor: pointer;
+        }
+        .preview-toolbar button.primary { background: #3b82f6; border-color: #3b82f6; }
+        .preview-toolbar button.success { background: #16a34a; border-color: #16a34a; }
+        .preview-toolbar .hint { opacity: .8; font-size: 0.85rem; }
+        .preview-toolbar .status-ok { color: #86efac; font-size: 0.9rem; }
+        .sheet-stack {
+            padding: 1.25rem 0 3rem; display: flex; flex-direction: column;
+            align-items: center; gap: 1.25rem;
+        }
+        .a4-page {
+            width: var(--a4-width); min-height: var(--a4-height);
+            background: #fff; color: var(--ink); padding: 18mm 18mm 16mm;
+            box-shadow: 0 8px 28px rgba(0,0,0,.35);
+            page-break-after: always; break-after: page;
+        }
+        .brand { text-align: center; margin-bottom: 14mm; }
+        .brand-logo {
+            display: block; margin: 0 auto 6mm;
+            max-width: 70mm; max-height: 38mm; object-fit: contain;
+        }
+        .brand-tagline {
+            display: inline-block; margin-top: 2mm; padding: 1.5mm 8mm;
+            background: var(--band); color: #fff; font-size: 9pt;
+            font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+        }
+        .brand-org { margin-top: 3mm; font-size: 10pt; color: var(--muted); }
+        .doc-title {
+            text-align: center; margin: 0 0 3mm; font-size: 18pt;
+            font-weight: 700; line-height: 1.25;
+        }
+        .doc-subtitle { text-align: center; margin: 0 0 10mm; font-size: 11pt; }
+        .section-label { font-size: 12pt; font-weight: 700; margin: 0 0 3mm; }
+        .details-table { width: 100%; border-collapse: collapse; margin-bottom: 8mm; font-size: 10pt; }
+        .details-table .banner {
+            background: var(--table-head); font-weight: 600; text-align: left;
+            padding: 2.5mm 3mm; border: 1px solid var(--rule);
+        }
+        .details-table td {
+            border: 1px solid var(--rule); padding: 2mm 2.5mm; vertical-align: top;
+        }
+        .details-table .label { width: 22%; background: var(--table-label); font-weight: 600; }
+        .details-table .value { width: 28%; }
+        .responsibility p { margin: 0 0 3mm; font-size: 10pt; }
+        .page-heading {
+            font-size: 14pt; font-weight: 700; margin: 0 0 6mm;
+            padding-bottom: 2mm; border-bottom: 1px solid #ccc;
+        }
+        .toc ol { margin: 0; padding-left: 6mm; }
+        .toc li { margin-bottom: 1.5mm; }
+        .toc ol ol { margin-top: 1mm; margin-bottom: 1mm; list-style-type: lower-alpha; }
+        .body-block { margin-bottom: 7mm; }
+        .body-block h2 { font-size: 12pt; margin: 0 0 2mm; }
+        .body-block h3 {
+            font-size: 11pt; margin: 4mm 0 2mm; font-weight: 700;
+        }
+        .body-block .content { white-space: normal; }
+        .body-block .content p { margin: 0 0 2.5mm; }
+        .body-block .content ul, .body-block .content ol {
+            margin: 0 0 2.5mm; padding-left: 6mm;
+        }
+        .body-block .content li { margin-bottom: 1mm; }
+        .body-block .content strong, .body-block .content b { font-weight: 700; }
+        .body-block .content em, .body-block .content i { font-style: italic; }
+        .body-block .content u { text-decoration: underline; }
+        .body-placeholder {
+            border: 1px dashed #bbb; background: #f7f7f7; color: #777;
+            padding: 4mm; min-height: 14mm;
+        }
+        .body-image { max-width: 100%; max-height: 120mm; display: block; margin: 0 auto; }
+        .image-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(70mm, 1fr)); gap: 5mm; }
+        .image-gallery.single { grid-template-columns: 1fr; }
+        .gallery-item { break-inside: avoid; }
+        .gallery-item .body-image { max-height: 90mm; }
+        .caption { text-align: center; font-size: 9pt; color: var(--muted); margin-top: 2mm; white-space: pre-wrap; }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+        .history-table th, .history-table td {
+            border: 1px solid var(--rule); padding: 2mm 2.5mm; text-align: left;
+        }
+        .history-table th { background: var(--table-label); }
+        .page-footer {
+            margin-top: 10mm; padding-top: 3mm; border-top: 1px solid #ddd;
+            font-size: 9pt; color: var(--muted); text-align: center;
+        }
+        @page { size: A4; margin: 0; }
+        @media print {
+            body { background: #fff; }
+            .preview-toolbar { display: none !important; }
+            .sheet-stack { padding: 0; gap: 0; }
+            .a4-page { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; }
+        }
+    </style>

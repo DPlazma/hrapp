@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Notifications — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3"><a href="{% url 'core:settings_hub' %}"><i class="bi bi-arrow-left me-1"></i>Back</a></div>
+<h4 class="mb-1"><i class="bi bi-bell me-2"></i>Notification settings</h4>
+<p class="text-muted mb-4">
+    Choose which emails the portal sends, and who receives them.
+    Master switch is still Settings → Email (SMTP must be enabled for anything to send).
+</p>
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="card hero-card mb-4">
+        <div class="card-body">
+            <h6 class="mb-2">Probation suggestions from Arbor</h6>
+            <label class="form-label" for="probation_suggest_from">Only suggest contracts starting on/after</label>
+            <input type="date" class="form-control" style="max-width: 14rem;"
+                   id="probation_suggest_from" name="probation_suggest_from"
+                   value="{{ cfg.probation_suggest_from|date:'Y-m-d' }}">
+            <div class="form-text">
+                Prevents flooding for existing staff. New starters with a future (or today’s) contract start
+                can appear in the HR inbox. Emails for those suggestions use the toggle below.
+            </div>
+        </div>
+    </div>
+
+    {% for category, items in by_category.items %}
+    <div class="card hero-card mb-4">
+        <div class="card-header bg-white fw-semibold">{{ category }}</div>
+        <div class="card-body">
+            {% for item in items %}
+            <div class="border rounded p-3 mb-3">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                           id="enabled_{{ item.key }}" name="enabled_{{ item.key }}"
+                           {% if item.rule.enabled %}checked{% endif %}>
+                    <label class="form-check-label fw-semibold" for="enabled_{{ item.key }}">
+                        {{ item.meta.label }}
+                    </label>
+                </div>
+                <p class="small text-muted mb-2">{{ item.meta.description }}</p>
+                <div class="mb-2">
+                    <div class="small fw-semibold mb-1">Recipient groups</div>
+                    <div class="row g-1">
+                        {% for group_id, group_label in recipient_groups.items %}
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       name="groups_{{ item.key }}" value="{{ group_id }}"
+                                       id="g_{{ item.key }}_{{ group_id }}"
+                                       {% if group_id in item.rule.groups %}checked{% endif %}>
+                                <label class="form-check-label small" for="g_{{ item.key }}_{{ group_id }}">
+                                    {{ group_label }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label small mb-1" for="users_{{ item.key }}">Extra people</label>
+                    <select class="form-select form-select-sm" id="users_{{ item.key }}"
+                            name="users_{{ item.key }}" multiple size="4">
+                        {% for u in staff_users %}
+                        <option value="{{ u.pk }}" {% if u.pk in item.rule.user_ids %}selected{% endif %}>
+                            {{ u.get_full_name|default:u.username }}{% if u.email %} — {{ u.email }}{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text">Hold Ctrl/Cmd to select multiple.</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <button type="submit" class="btn btn-primary mb-5">
+        <i class="bi bi-save me-1"></i>Save notification settings
+    </button>
+</form>
+{% endblock %}

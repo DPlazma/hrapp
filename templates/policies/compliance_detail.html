@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Compliance — {{ policy.title }} — HR Portal{% endblock %}
+
+{% block content %}
+{% include "policies/_author_nav.html" %}
+
+<div class="mb-3">
+    <a href="{% url 'policies:compliance' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Back to compliance
+    </a>
+</div>
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+    <div>
+        <h4 class="mb-1">{{ policy.title }}</h4>
+        <p class="text-muted mb-0">
+            Version {{ policy.version }}
+            · {{ stats.acknowledged }}/{{ stats.assigned }} acknowledged
+            {% if stats.outstanding %}
+            · <span class="text-warning">{{ stats.outstanding }} outstanding</span>
+            {% endif %}
+        </p>
+        <p class="small text-muted mb-0">
+            Authors: {{ owner_names|join:", "|default:"—" }}
+            {% if policy.next_review_date %}
+            · Next review {{ policy.next_review_date|date:"d M Y" }}
+            {% endif %}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'policies:policy_assign' policy.pk %}" class="btn btn-sm btn-outline-primary">Assign staff</a>
+        <a href="{% url 'policies:policy_edit' policy.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+        {% if policy.next_review_date %}
+        <form method="post" action="{% url 'policies:remind_review' policy.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'policies:compliance_detail' policy.pk %}">
+            <button type="submit" class="btn btn-sm btn-outline-primary">Remind owners</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card hero-card">
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Staff</th>
+                    <th>Required version</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ row.name }}</div>
+                        <div class="small text-muted">{{ row.email|default:"No email" }}</div>
+                    </td>
+                    <td>{{ row.assignment.required_version }}</td>
+                    <td>
+                        {% if row.acknowledged %}
+                        <span class="badge text-bg-success">Acknowledged</span>
+                        <div class="small text-muted">{{ row.acknowledged_at|date:"d M Y H:i" }}</div>
+                        {% else %}
+                        <span class="badge text-bg-warning text-dark">Outstanding</span>
+                        {% if row.assignment.ack_last_reminded_at %}
+                        <div class="small text-muted">Last reminded {{ row.assignment.ack_last_reminded_at|date:"d M Y" }}</div>
+                        {% endif %}
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if not row.acknowledged %}
+                        <form method="post" action="{% url 'policies:remind_ack' policy.pk row.assignment.user_id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-primary"
+                                    {% if not row.email %}disabled title="No email on account"{% endif %}>
+                                Remind
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-muted text-center py-4">
+                        No staff assigned yet.
+                        <a href="{% url 'policies:policy_assign' policy.pk %}">Assign staff</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

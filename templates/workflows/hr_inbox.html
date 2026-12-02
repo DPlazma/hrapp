@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}HR inbox — HR Portal{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'workflows:case_list' %}" class="text-decoration-none">
+        <i class="bi bi-arrow-left me-1"></i>Cases
+    </a>
+</div>
+
+<h4 class="mb-1">HR inbox</h4>
+<p class="text-muted mb-4">
+    Possible new starters from Arbor. Confirm to start probation, or dismiss if not needed.
+</p>
+
+<div class="list-group hero-card">
+    {% for item in suggestions %}
+    <div class="list-group-item">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+                <strong>{{ item.subject_user.get_full_name|default:item.subject_user.username }}</strong>
+                <div class="small text-muted">
+                    Suggested start {{ item.suggested_start_date|date:"d M Y"|default:"—" }}
+                    · {{ item.source }}
+                    {% if item.detail %} · {{ item.detail }}{% endif %}
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'staff:staff_profile' item.subject_user_id %}" class="btn btn-sm btn-outline-secondary">Profile</a>
+                <a href="{% url 'workflows:hr_inbox_start' item.pk %}" class="btn btn-sm btn-primary">Start probation</a>
+                <form method="post" action="{% url 'workflows:hr_inbox_dismiss' item.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Dismiss</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="list-group-item text-muted">No pending suggestions.</div>
+    {% endfor %}
+</div>
+{% endblock %}
