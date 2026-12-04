@@ -35,20 +35,36 @@ def _hr_required(view_func):
     return wrapper
 
 
+def _staff_name_search_q(q: str) -> Q:
+    """Match staff when the query is a full name, surname, email, username, or Arbor ID.
+
+    Multi-word queries (e.g. "Jane Smith") require every token to appear in
+    first name, last name, email, or username — so forename+surname works.
+    """
+    q = (q or "").strip()
+    if not q:
+        return Q()
+
+    tokens = [t for t in q.replace(",", " ").split() if t]
+    query = Q()
+    for token in tokens:
+        query &= (
+            Q(user__first_name__icontains=token)
+            | Q(user__last_name__icontains=token)
+            | Q(user__email__icontains=token)
+            | Q(user__username__icontains=token)
+        )
+    if q.isdigit():
+        query |= Q(arbor_staff_id=int(q))
+    return query
+
+
 @_hr_required
 def staff_list(request):
     q = (request.GET.get("q") or "").strip()
     profiles = StaffProfile.objects.select_related("user").filter(user__is_active=True)
     if q:
-        name_q = (
-            Q(user__first_name__icontains=q)
-            | Q(user__last_name__icontains=q)
-            | Q(user__email__icontains=q)
-            | Q(user__username__icontains=q)
-        )
-        if q.isdigit():
-            name_q = name_q | Q(arbor_staff_id=int(q))
-        profiles = profiles.filter(name_q)
+        profiles = profiles.filter(_staff_name_search_q(q))
     profiles = profiles.order_by("user__last_name", "user__first_name")[:200]
     return render(
         request,
@@ -63,18 +79,10 @@ def reports_dashboard(request):
     q = (request.GET.get("q") or "").strip()
     search_profiles = []
     if q:
-        name_q = (
-            Q(user__first_name__icontains=q)
-            | Q(user__last_name__icontains=q)
-            | Q(user__email__icontains=q)
-            | Q(user__username__icontains=q)
-        )
-        if q.isdigit():
-            name_q = name_q | Q(arbor_staff_id=int(q))
         search_profiles = list(
             StaffProfile.objects.select_related("user")
             .filter(user__is_active=True)
-            .filter(name_q)
+            .filter(_staff_name_search_q(q))
             .order_by("user__last_name", "user__first_name")[:25]
         )
 
